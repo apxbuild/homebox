@@ -1,10 +1,12 @@
 # Apxbuild Pod voice server: Kokoro-82M (ONNX, CPU) behind a tiny HTTP API.
 # Homebox copy: when KOKORO_KEY is set, POST /render needs 'Authorization: Bearer <KOKORO_KEY>'.
+#   POST /speak   {"text":"...","voice":"bm_george"} -> audio/wav   (SUB/WAVE "Remote" voice contract)
+#                 Open to other containers on the box; anything arriving through the Cloudflare tunnel needs the key.
 #   GET  /health  -> {"ok": true}
 #   POST /render  {"segments":[{"voice":"af_heart","text":"...","speed":1.0,"pause":0.35}], "kbps":64}
 #                 -> audio/mpeg (mono, 24 kHz), header X-Starts: JSON list of segment start times (seconds)
 # The MP3 has no ID3/Xing header, so parts rendered separately can be joined byte for byte.
-import json, os, re, subprocess, threading
+import ipaddress, io, json, os, re, subprocess, threading, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
@@ -92,8 +94,25 @@ def to_mp3(wav, kbps):
     return p.stdout
 
 
+def to_wav(wav):
+    pcm = (np.clip(wav, -1, 1) * 32767).astype("<i2").tobytes()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm)
+    return buf.getvalue()
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+
+    def _local(self):
+        """True for requests from inside the box (other containers, LAN), never for tunnel traffic."""
+        if self.headers.get("Cf-Connecting-Ip") or self.headers.get("Cf-Ray"):
+            return False
+        try:
+            return ipaddress.ip_address(self.client_address[0]).is_private
+        except ValueError:
+            return False
 
     def _send(self, code, body, ctype="application/json", extra=None):
         self.send_response(code)
@@ -112,7 +131,21 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))  # always drain, so keep-alive stays in step
         key = os.environ.get("KOKORO_KEY", "")
-        if key and self.headers.get("Authorization", "") != "Bearer " + key:
+        keyed = self.headers.get("Authorization", "") == "Bearer " + key
+        if self.path.startswith("/speak"):
+            if key and not keyed and not self._local():
+                return self._send(401, b'{"error":"locked"}')
+            try:
+                body = json.loads(raw or b"{}")
+                text = str(body.get("text") or "").strip()
+                if not text:
+                    return self._send(400, b'{"error":"no text"}')
+                voice = str(body.get("voice") or "") or os.environ.get("DEFAULT_VOICE", "bm_george")
+                wav, _, _ = render([{"voice": voice, "text": text, "speed": float(body.get("speed") or 1.0), "pause": 0.15}])
+                return self._send(200, to_wav(wav), "audio/wav")
+            except Exception as e:  # report, never crash the server
+                return self._send(500, json.dumps({"error": str(e)[:500]}).encode())
+        if key and not keyed:
             return self._send(401, b'{"error":"locked"}')
         if not self.path.startswith("/render"):
             return self._send(404, b'{"error":"not found"}')

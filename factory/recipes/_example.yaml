@@ -1,0 +1,22 @@
+# Copy this file to <slug>.yaml to make a new show (files starting with _ are ignored).
+name: "Palmy Daily"
+slug: palmy-daily
+schedule: "30 7 * * 1-5"       # 7:30am weekdays, NZ time
+host: Cam
+voice: { id: am_michael, speed: 1.0 }
+meta: { description: "Palmerston North in five minutes.", author: Apxbuild, category: News }
+cover: { kicker: PALMY DAILY, subtitle: "Your city in five minutes", bg: "#14213d", accent: "#fca311", mark: APX }
+sources:
+  feeds:
+    - url: https://www.rnz.co.nz/rss/national.xml
+      keywords: [palmerston, manawat]
+  search:
+    - { q: "Palmerston North", time_range: day }
+stages:
+  - name: script
+    model: anthropic/claude-haiku-5.5
+    json: true
+    system: |
+      Write a friendly five-minute local news script for {show}, hosted by {host}. Use ONLY the numbered items; never invent.
+      Return ONLY JSON: {"title": "...", "description": "...", "script": "..."}
+    user: "{date}\n{items}"

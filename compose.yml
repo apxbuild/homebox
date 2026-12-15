@@ -71,6 +71,7 @@ services:
     environment:
       KOKORO_KEY: ${KOKORO_KEY:?run install.sh first}
       PORT: "8080"
+      DEFAULT_VOICE: bm_george
     deploy:
       resources:
         limits: { memory: 2g }
@@ -226,6 +227,72 @@ services:
     deploy:
       resources:
         limits: { memory: 1500m }
+
+  # Free, unlimited web search (JSON API for the podcast factory, the radio DJ and Claude): http://homebox:8888
+  searxng:
+    <<: *always
+    image: docker.io/searxng/searxng:latest
+    container_name: searxng
+    ports: ["8888:8080"]
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?run install.sh first}
+      SEARXNG_BASE_URL: http://${HOMEBOX_HOST:-homebox}:8888/
+    volumes:
+      - ./config/searxng:/etc/searxng
+
+  # Your music library with phone apps (Subsonic); the radio station plays from it: http://homebox:4533
+  navidrome:
+    <<: *always
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    ports: ["4533:4533"]
+    user: "1000:1000"
+    environment:
+      ND_SCANSCHEDULE: "15m"
+      ND_LOGLEVEL: info
+      ND_ENABLESHARING: "true"
+    volumes:
+      - ./data/navidrome:/data
+      - ./media/music:/music:ro
+
+  # Liner notes: a sourced fact card per track (MusicBrainz, Wikipedia, your own notes). The DJ only talks from these.
+  liner-notes:
+    <<: *always
+    build: ./liner-notes
+    image: homebox/liner-notes:local
+    container_name: liner-notes
+    ports: ["8790:8790"]
+    environment:
+      CONTACT: ${CONTACT_EMAIL:-hello@apxbuild.co.nz}
+      TZ: Pacific/Auckland
+    volumes:
+      - ./media/music:/music:ro
+      - ./data/liner-notes:/data
+
+  # Podcast factory: recipes in factory/recipes -> research, script, Kokoro voice, cover, RSS. Feeds: http://homebox:8791
+  factory:
+    <<: *always
+    build: ./factory
+    image: homebox/factory:local
+    container_name: factory
+    ports: ["8791:8791"]
+    environment:
+      TZ: Pacific/Auckland
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.aimlapi.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      KOKORO_URL: http://kokoro:8080
+      KOKORO_KEY: ${KOKORO_KEY}
+      SEARXNG_URL: http://searxng:8080
+      FEED_BASE_URL: http://${HOMEBOX_HOST:-homebox}:8791
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./factory/recipes:/recipes:ro
+      - ./media/podcasts:/podcasts
+      - ./media/music/Shows:/shows
+      - ./data/factory:/data
+    depends_on: [kokoro, searxng]
 
   # Cloudflare Tunnel: lets Cloudflare (DIGS Desk) reach Kokoro without opening any port on your router.
   # Off until you add CLOUDFLARE_TUNNEL_TOKEN (homebox tunnel <token>).

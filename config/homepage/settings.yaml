@@ -7,6 +7,9 @@ layout:
   Homebox:
     style: row
     columns: 4
+  Radio:
+    style: row
+    columns: 4
   Studio:
     style: row
     columns: 4

@@ -1,0 +1,17 @@
+# SearXNG for the homebox: free, unlimited web search for the podcast factory, the radio DJ and Claude.
+# Runs on a home connection, so the big engines don't block it the way they block datacenter IPs.
+use_default_settings: true
+general:
+  instance_name: "Homebox search"
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+server:
+  # secret_key comes from SEARXNG_SECRET (made by install.sh)
+  limiter: false
+  public_instance: false
+  image_proxy: false
+ui:
+  default_locale: en

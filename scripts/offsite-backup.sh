@@ -18,6 +18,8 @@ restic backup --tag homebox \
   "$DIR" "/home/$OWNER/.openclaw" "/home/$OWNER/work" /opt/stacks/openclaw/.env \
   --exclude "$DIR/data/minecraft" --exclude "$DIR/data/speaches" --exclude "$DIR/data/demucs-cache" \
   --exclude "$DIR/data/backups/github" --exclude "$DIR/media/stems" --exclude "**/node_modules" \
+  --exclude "$DIR/media/music" --exclude "$DIR/media/audiobooks" --exclude "$DIR/media/podcasts" \
+  /opt/stacks/subwave/state /opt/stacks/subwave/.env \
   --exclude-caches 2>&1 | grep -v "^unchanged" || true
 restic forget --tag homebox --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune --quiet
 echo "$(date '+%F %T') offsite backup done"; restic snapshots --latest 1 --compact | tail -3

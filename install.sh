@@ -42,7 +42,7 @@ if [ -d "$DIR/.git" ]; then git -c safe.directory="$DIR" -C "$DIR" pull --ff-onl
 cd "$DIR"
 mkdir -p data/minecraft data/minecraft-backups data/backups/github data/dockge data/uptime-kuma data/n8n \
   data/audiobookshelf/config data/audiobookshelf/metadata data/changedetection data/speaches data/demucs-cache \
-  media/audiobooks media/podcasts media/stems
+  data/navidrome data/liner-notes data/factory media/audiobooks media/podcasts media/stems media/music/Shows
 sudo restic self-update >/dev/null 2>&1 || true
 
 if [ ! -f .env ]; then
@@ -105,6 +105,12 @@ NEXT="
     8. homebox github <token>             nightly mirror of every apxbuild repo
 "
 echo "$NEXT" | sudo tee /etc/motd >/dev/null
+say "Starting the AI radio station (SUB/WAVE)"
+bash bin/homebox radio || echo "Radio didn't start yet; run 'homebox radio' later."
+# first boot runs as root: hand the radio's own files (not the containers' state) back to the user
+[ -d /opt/stacks/subwave ] && sudo find /opt/stacks/subwave -path /opt/stacks/subwave/state -prune -o -exec chown "$ME":"$ME" {} + \
+  && sudo chown -R "$ME":"$ME" /opt/stacks/subwave/state/skills 2>/dev/null || true
+
 say "Done."
 echo "$NEXT"
 echo "  Log out and back in once so 'docker' works without sudo."

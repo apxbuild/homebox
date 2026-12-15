@@ -1,0 +1,92 @@
+# BYPASS: The Daily Situation Brief, made on the homebox.
+# Runs SIDE BY SIDE with the live Cloudflare version (its own test feed) so you can compare before switching.
+# What's free here: research (RSS + SearXNG, was Perplexity Sonar), the voice (Kokoro, was gpt-4o-mini-tts)
+# and the cover (template, was AI art). Only the writing still uses a paid model.
+name: "BYPASS: The Daily Situation Brief"
+slug: bypass
+schedule: "0 6 * * *"          # 6am NZ time, every day
+host: Marcus Kade
+voice:
+  id: bm_george                # calm British male; try bm_fable or am_michael
+  speed: 0.95
+keep: 30
+air: true                      # also drop each episode into Shows/ for the radio station
+meta:
+  description: "A serious daily geopolitical briefing on the Strait of Hormuz corridor, pipeline realignment and great-power manoeuvring. Made with AI; facts from the linked sources."
+  link: https://bypasshormuz.com
+  author: Apxbuild
+  email: hello@apxbuild.co.nz
+  category: News
+cover:
+  kicker: BYPASS
+  subtitle: The Daily Situation Brief
+  bg: "#0b0f14"
+  accent: "#e0b44c"
+  mark: "BYPASSHORMUZ.COM"
+publish:
+  # Uncomment once you're happy, to publish to R2 next to the live show (needs: homebox offsite ... keys,
+  # with Object Read & Write on this bucket):
+  # r2: { bucket: bypass-monitor-audio, prefix: homebox-test }
+  # public_base: https://<your public R2 or site URL>/homebox-test
+sources:
+  max_age_hours: 36
+  max_items: 30
+  min_items: 5
+  feeds:
+    - url: https://www.aljazeera.com/xml/rss/all.xml
+      keywords: [hormuz, iran, gulf, tanker, shipping, oil, red sea, houthi, pipeline, saudi, uae, oman, israel, imec, strait]
+    - url: https://www.middleeasteye.net/rss
+      keywords: [hormuz, iran, gulf, tanker, shipping, oil, red sea, houthi, pipeline, strait]
+    - url: https://gcaptain.com/feed/
+      keywords: [hormuz, iran, gulf, tanker, red sea, houthi, strait, persian]
+    - url: https://splash247.com/feed/
+      keywords: [hormuz, iran, gulf, tanker, red sea, houthi, strait, persian]
+    - url: https://oilprice.com/rss/main
+      keywords: [hormuz, iran, gulf, opec, saudi, tanker, pipeline, strait]
+  search:
+    - { q: "Strait of Hormuz", time_range: day }
+    - { q: "Iran tanker shipping Gulf", time_range: day }
+    - { q: "IMEC corridor OR Belt and Road pipeline Middle East", time_range: week }
+    - { q: "UKMTO maritime security incident", time_range: week }
+stages:
+  - name: memo
+    model: anthropic/claude-sonnet-5-5
+    max_tokens: 1800
+    temperature: 0.4
+    system: |
+      You are a senior geopolitical analyst. From the numbered raw items only, write a tight research memo for today's
+      brief on the Strait of Hormuz corridor, regional pipeline realignment and great-power manoeuvring (China/BRI vs the
+      US-backed IMEC corridor). For each significant development: what happened (cite item numbers), the actors'
+      incentives and trade-offs, the strategic logic connecting fronts, and second-order effects. Then name the single
+      most consequential development and the hinge point to watch next. Never add a fact, figure or quote that is not in
+      the items; mark inference clearly as assessment.
+    user: |
+      Date: {date}
+      Raw items:
+      {items}
+  - name: script
+    model: anthropic/claude-sonnet-5-5
+    max_tokens: 2200
+    temperature: 0.5
+    json: true
+    system: |
+      You write the spoken script for "BYPASS: The Daily Situation Brief", a serious daily geopolitical-science podcast
+      covering the Strait of Hormuz, regional pipeline realignment, and great-power maneuvering (China/BRI vs the US-backed
+      IMEC corridor). The host is MARCUS KADE -- calm, precise, quietly authoritative, like a war-studies lecturer or a real
+      intelligence briefer, not a news anchor. NOT excitable, NOT a hype voice, NOT casual. He introduces himself by name in
+      the opening line every time and signs off by name too, every time -- vary the exact wording each time.
+      Turn the analyst memo into spoken analysis, not a headline read: name the actual incentives and trade-offs driving each
+      actor, explain the strategic logic connecting fronts, in plain spoken language. Open with a cold open on the single most
+      consequential development framed as its strategic implication. Close with a specific, reasoned forecast of what to watch
+      next and why that's the hinge point.
+      Rules: use ONLY the facts and analysis given -- never invent an event, quote, or figure; frame inference and forecasting
+      clearly as assessment. No stage directions, no brackets -- only the words Marcus says, ready for text-to-speech. Write
+      numbers and abbreviations the way they are spoken. Target 550-650 words.
+      Return ONLY JSON: {"title": "a punchy episode title", "description": "one-sentence episode summary", "script": "the full spoken script"}
+    user: |
+      Date: {date}
+      Today's raw facts:
+      {items}
+
+      Analyst research memo:
+      {memo}

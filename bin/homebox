@@ -16,7 +16,7 @@ sync_env() {
     case "$line" in ''|'#'*) continue ;; esac
     grep -q "^$k=" .env || echo "$line" >> .env
   done < .env.example
-  for k in KOKORO_KEY SPEACHES_KEY N8N_KEY RESTIC_PASSWORD; do
+  for k in KOKORO_KEY SPEACHES_KEY N8N_KEY RESTIC_PASSWORD SEARXNG_SECRET RADIO_ADMIN_PASS; do
     [ -n "$(getenv $k)" ] || setenv "$k" "$(openssl rand -hex 24)"
   done
   [ -n "$(getenv RCON_PASSWORD)" ] || setenv RCON_PASSWORD "$(openssl rand -hex 16)"
@@ -43,6 +43,7 @@ case "${1:-help}" in
     dc $(profiles) build --pull -q
     dc $(profiles) up -d --remove-orphans
     $DOCKER image prune -f >/dev/null
+    [ -d /opt/stacks/subwave/.git ] && (cd /opt/stacks/subwave && git pull --ff-only -q && cp -r "$DIR"/radio/skills/. state/skills/ && $DOCKER compose -f docker-compose.yml -f "$DIR/radio/compose.override.yml" pull -q && $DOCKER compose -f docker-compose.yml -f "$DIR/radio/compose.override.yml" up -d) || true
     [ -d /opt/stacks/openclaw ] && (cd /opt/stacks/openclaw && $DOCKER compose pull -q openclaw-gateway openclaw-cli && $DOCKER compose up -d openclaw-gateway) || true
     echo "Updated."
     ;;
@@ -149,6 +150,37 @@ EOF2
   ai-players-off)
     dc --profile ai stop mindcraft; setenv OPENROUTER_API_KEY ""; setenv MC_ONLINE_MODE TRUE; dc up -d minecraft
     echo "AI players off; Opawa Place is back to real Minecraft accounts only." ;;
+  radio)
+    # SUB/WAVE AI radio station: its own stack in /opt/stacks/subwave, wired into the homebox network
+    RD=/opt/stacks/subwave
+    [ -d "$RD/.git" ] || git clone -q --depth 1 https://github.com/perminder-klair/subwave.git "$RD"
+    git -C "$RD" pull --ff-only -q || true
+    if [ ! -f "$RD/.env" ]; then
+      cp "$RD/.env.example" "$RD/.env"
+      sed -i "s|^ADMIN_USER=.*|ADMIN_USER=cam|; s|^ADMIN_PASS=.*|ADMIN_PASS=$(getenv RADIO_ADMIN_PASS)|; s|^SITE_URL=.*|SITE_URL=http://$(getenv HOMEBOX_HOST):7700|" "$RD/.env"
+      echo "TZ=Pacific/Auckland" >> "$RD/.env"
+    fi
+    mkdir -p "$RD/state/skills" media/music/Shows
+    cp -r "$DIR"/radio/skills/. "$RD/state/skills/"
+    (cd "$RD" && $DOCKER compose -f docker-compose.yml -f "$DIR/radio/compose.override.yml" pull -q && \
+      $DOCKER compose -f docker-compose.yml -f "$DIR/radio/compose.override.yml" up -d)
+    cat <<EOF2
+Radio is up: http://$(getenv HOMEBOX_HOST):7700/onboarding   (login: cam / $(getenv RADIO_ADMIN_PASS))
+In the wizard use:
+  Music source   Navidrome  http://navidrome:4533   (make a Navidrome user first at :4533)
+  Voice          Remote     http://kokoro:8080      voice: bm_george (or any Kokoro voice)
+  Search         SearXNG    http://searxng:8080
+  LLM            your OpenRouter or AIMLAPI key
+Then in Admin > Skills, Rescan: "Liner notes" and "Station ID" are already there.
+EOF2
+    ;;
+  radio-login) echo "Radio admin: cam / $(getenv RADIO_ADMIN_PASS)" ;;
+  podcast)
+    shift; dc exec factory python factory.py "$@" ;;
+  llm)
+    [ -n "${2:-}" ] || { echo "Usage: homebox llm <api-key> [base-url]   (default base: AIMLAPI)"; exit 1; }
+    setenv LLM_API_KEY "$2"; [ -n "${3:-}" ] && setenv LLM_BASE_URL "$3"
+    dc up -d factory; echo "Podcast factory will write with that key." ;;
   ip) hostname -I | awk '{print $1}' ;;
   help|*)
     cat <<EOF
@@ -170,6 +202,9 @@ homebox offsite <acct> <key-id> <secret>  nightly encrypted backups to Cloudflar
 homebox stems <file> [vocals|all]         split a song into stems (media/stems/out)
 homebox transcribe <file> [text|srt]      speech to text with Whisper on the box
 homebox ai-players <openrouter-key>       Kowhai, Tui and Weka join Opawa Place (ai-players-off to stop)
+homebox radio                             install/refresh the SUB/WAVE AI radio station (http://homebox:7700)
+homebox podcast list|run <show>|test <show>  the podcast factory (recipes in factory/recipes)
+homebox llm <key> [base-url]              the writing model key for the podcast factory
 homebox ip                  this box's address on your network
 EOF
     ;;

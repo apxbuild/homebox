@@ -1,0 +1,12 @@
+# Homebox additions to SUB/WAVE (used as: docker compose -f docker-compose.yml -f <this file> ...)
+# The controller joins the homebox network so the DJ can reach Kokoro (http://kokoro:8080),
+# SearXNG (http://searxng:8080), Navidrome (http://navidrome:4533) and the liner notes (http://liner-notes:8790).
+services:
+  controller:
+    networks: [default, homebox]
+    environment:
+      LINER_NOTES_URL: http://liner-notes:8790
+networks:
+  homebox:
+    external: true
+    name: homebox_default

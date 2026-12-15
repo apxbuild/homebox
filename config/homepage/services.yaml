@@ -21,6 +21,29 @@
         icon: mdi-robot-outline
         href: http://{{HOMEPAGE_VAR_HOST}}:18789
         description: Agent control panel (after homebox openclaw)
+- Radio:
+    - Radio station:
+        icon: mdi-radio-tower
+        href: http://{{HOMEPAGE_VAR_HOST}}:7700
+        description: SUB/WAVE AI radio (admin at /admin)
+    - Music library:
+        icon: navidrome.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:4533
+        description: Navidrome (drop music in media/music)
+        server: local
+        container: navidrome
+    - Podcast factory:
+        icon: mdi-podcast
+        href: http://{{HOMEPAGE_VAR_HOST}}:8791
+        description: Feeds made on the box (homebox podcast list)
+        server: local
+        container: factory
+    - Search:
+        icon: searxng.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:8888
+        description: SearXNG, free unlimited search
+        server: local
+        container: searxng
 - Studio:
     - Audiobookshelf:
         icon: audiobookshelf.png

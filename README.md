@@ -20,6 +20,11 @@ Cam's wardrobe server (Apxbuild): an old PC running Ubuntu Server, Docker and op
 | Automations and AI workflows | `http://homebox:5678` | [n8n-io/n8n](https://github.com/n8n-io/n8n) |
 | AI players in Opawa Place (Kowhai, Tui, Weka); `homebox ai-players` | `http://homebox:8081` | [mindcraft-bots/mindcraft](https://github.com/mindcraft-bots/mindcraft), [ViaBackwards](https://github.com/ViaVersion/ViaBackwards) |
 | Nightly encrypted offsite backup to Cloudflare R2 (`homebox-backup` bucket); `homebox offsite` | R2 | [restic/restic](https://github.com/restic/restic) |
+| AI radio station: AI hosts, a 24/7 show grid, requests, live mic takeover, hourly station ID | `http://homebox:7700` | [perminder-klair/subwave](https://github.com/perminder-klair/subwave) |
+| Music library with phone apps (the station plays from it) | `http://homebox:4533` | [navidrome/navidrome](https://github.com/navidrome/navidrome) |
+| Liner notes: a sourced fact card per track (MusicBrainz, Wikipedia, your notes) so the DJ never makes things up | `http://homebox:8790` | this repo, `liner-notes/` |
+| Podcast factory: recipes -> research -> script -> Kokoro voice -> cover -> RSS (BYPASS recipe included) | `http://homebox:8791` | this repo, `factory/` |
+| Free unlimited web search for the factory, the DJ and Claude | `http://homebox:8888` | [searxng/searxng](https://github.com/searxng/searxng) |
 | Private access from anywhere (phone, laptop) | Tailscale app | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
 | Nightly mirror of every apxbuild GitHub repo | `data/backups/github` | this repo, `scripts/backup-github.sh` |
 
@@ -68,6 +73,14 @@ homebox voice-key
 ```
 
 Give DIGS Desk that key as the `KOKORO_KEY` secret, and the tunnel's public URL as `KOKORO_URL`. The desk uses this box first, then falls back to Workers AI, and no longer wakes the paid Cloudflare container.
+
+## Radio, liner notes and podcasts
+
+- **Music:** copy albums into `media/music` (Artist/Album folders, tagged). Navidrome picks them up within 15 minutes; liner notes are researched overnight (1am).
+- **Your own notes win:** put `data/liner-notes/notes/<Artist>.md` (e.g. from DIGS research) and the DJ uses those first.
+- **Radio setup:** `homebox radio`, then open `http://homebox:7700/onboarding` and use the settings it prints (Navidrome, Remote voice at `http://kokoro:8080`, SearXNG). The Liner notes and Station ID segments are already installed.
+- **Podcasts:** `homebox llm <key>` once, then `homebox podcast list`, `homebox podcast test bypass` (script only) and `homebox podcast run bypass`. Feeds: `http://homebox:8791/<show>/feed.xml`. New show: copy `factory/recipes/_example.yaml`.
+- **BYPASS** runs here side by side with the live Cloudflare version (6am daily, its own feed) so you can compare before switching. Research and voice are free here; only the writing model is paid.
 
 ## If the box dies
 
