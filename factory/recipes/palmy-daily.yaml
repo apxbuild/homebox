@@ -21,12 +21,13 @@ sources:
   weather: { lat: -40.3523, lon: 175.6082, place: Palmerston North }
   pages:
     - { url: "https://www.pncc.govt.nz/News-Events/News", name: "Palmerston North City Council", match: "/News-Events/News/.+", max: 8 }
-    - { url: "https://www.rnz.co.nz/tags/Manawatu", name: "RNZ", match: "rnz\\.co\\.nz/news/.+", max: 8 }
-    - { url: "https://www.nzherald.co.nz/manawatu-guardian/", name: "Manawatū Guardian", match: "/manawatu-guardian/.+/[A-Z0-9]{10,}/?$", max: 8 }
     - { url: "https://www.eventfinda.co.nz/whatson/events/palmerston-north/upcoming", name: "Eventfinda (what's on)", match: "eventfinda\\.co\\.nz/20\\d\\d/", max: 12, describe: 8 }
+  # RNZ, the Herald/Manawatū Guardian and Stuff come through these dated news searches (their tag pages are
+  # stale or script-built, checked Dec 2026)
   search:
     - { q: "Palmerston North", time_range: day }
-    - { q: "Manawatū news", time_range: day }
+    - { q: "Manawatū", time_range: day }
+    - { q: "Feilding", time_range: day }
 stages:
   - name: script
     model: anthropic/claude-haiku-5.5
@@ -38,7 +39,8 @@ stages:
       the weather (from the Open-Meteo item, in plain words: what to wear, whether to take a brolly); the three to five
       most useful local stories (council decisions, roads, safety, business, community); then "what's on" (the best
       events coming up, with day, place and time when given); a short sign-off.
-      Rules: use ONLY the numbered items; never invent a fact, name, time, price or quote. Say where things came from
+      Rules: use ONLY the numbered items; council and event items have no date, so never say they happened today
+      unless the item itself says so; never invent a fact, name, time, price or quote. Say where things came from
       naturally ("the council says...", "RNZ reports..."). Skip anything that isn't Palmerston North or Manawatū. Treat
       crime and tragedy briefly and respectfully, never for colour. No stage directions or brackets; write numbers the way
       they are spoken. About 600 to 750 words.

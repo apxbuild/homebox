@@ -23,6 +23,8 @@ cover:
   bg: "#0b0f14"
   accent: "#e0b44c"
   mark: "BYPASSHORMUZ.COM"
+# Private test: episodes land on the box's own feed, http://homebox:8791/bypass/feed.xml (home Wi-Fi or Tailscale),
+# so you can compare with the live show. Nothing public changes until the lines below are uncommented.
 publish:
   # Uncomment once you're happy, to publish to R2 next to the live show (needs: homebox offsite ... keys,
   # with Object Read & Write on this bucket):
@@ -32,7 +34,7 @@ sources:
   max_age_hours: 36
   max_items: 30
   min_items: 5
-  feeds:
+  feeds:   # all five checked live and current, 15 Dec 2026
     - url: https://www.aljazeera.com/xml/rss/all.xml
       keywords: [hormuz, iran, gulf, tanker, shipping, oil, red sea, houthi, pipeline, saudi, uae, oman, israel, imec, strait]
     - url: https://www.middleeasteye.net/rss

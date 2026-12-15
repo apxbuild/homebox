@@ -159,7 +159,8 @@ def scrape_page(slug, page):
     url, name = page["url"], page.get("name") or page["url"]
     seen_path = os.path.join(DATA, "seen", f"{slug}.json")
     os.makedirs(os.path.dirname(seen_path), exist_ok=True)
-    seen = set(json.load(open(seen_path))) if os.path.exists(seen_path) else set()
+    first = not os.path.exists(seen_path)
+    seen = set() if first else set(json.load(open(seen_path)))
     try:
         p = _Links(); p.feed(requests.get(url, headers=UA, timeout=25).text)
     except Exception as ex:
@@ -174,7 +175,8 @@ def scrape_page(slug, page):
         dup.add(full)
         out.append({"title": text, "summary": "", "url": full, "source": name, "new": full not in seen})
     out.sort(key=lambda i: not i["new"])  # unseen first
-    out = out[: int(page.get("max", 12))]
+    # first ever run: a listing page's links have no dates, so take only the top few (newest on most sites)
+    out = out[: 3 if first else int(page.get("max", 12))]
     for it in out[: int(page.get("describe", 6))]:  # a line of context from each article's own description
         try:
             d = _Links(); d.feed(requests.get(it["url"], headers=UA, timeout=15).text[:200000]); it["summary"] = d.desc
