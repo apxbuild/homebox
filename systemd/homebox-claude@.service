@@ -1,0 +1,17 @@
+[Unit]
+Description=Claude Code Remote Control server on the homebox (drive it from the Claude app or claude.ai/code)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=%i
+WorkingDirectory=/home/%i/work
+Environment=PATH=/home/%i/.local/bin:/home/%i/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/tmux new-session -d -s claude "claude remote-control --name homebox"
+ExecStop=/usr/bin/tmux kill-session -t claude
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

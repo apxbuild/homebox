@@ -66,6 +66,28 @@ case "${1:-help}" in
     export OPENCLAW_IMAGE="ghcr.io/openclaw/openclaw:latest"
     ./scripts/docker/setup.sh
     ;;
+  claude-install)
+    # Claude Code CLI (Anthropic's native installer), tmux to keep it running, Bun for chat channels
+    command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+    command -v tmux >/dev/null || sudo apt-get install -y -qq tmux
+    command -v bun >/dev/null || curl -fsSL https://bun.sh/install | bash
+    mkdir -p "$HOME/work"
+    cat <<EOF2
+Claude Code installed. Now, once, by hand:
+  cd ~/work
+  claude                 # type /login and sign in with your Claude account, then /exit
+  claude remote-control  # answer y to trust ~/work and y to enable Remote Control, then Ctrl+C
+Then:  homebox claude on
+EOF2
+    ;;
+  claude)
+    case "${2:-status}" in
+      on)  sudo systemctl enable --now "homebox-claude@$USER" && echo "Claude is live: open claude.ai/code or the Claude app and pick the 'homebox' session." ;;
+      off) sudo systemctl disable --now "homebox-claude@$USER" ;;
+      attach) tmux attach -t claude ;;
+      *)   systemctl --no-pager status "homebox-claude@$USER" | head -5 ;;
+    esac
+    ;;
   ip) hostname -I | awk '{print $1}' ;;
   help|*)
     cat <<EOF
@@ -80,6 +102,9 @@ homebox backup              run the GitHub backup now
 homebox mc-import <folder>  bring an existing Minecraft server folder across
 homebox mc <command>        run a Minecraft console command, e.g. homebox mc list
 homebox openclaw            install / reconfigure the OpenClaw agent
+homebox claude-install      install Claude Code (then sign in once, see what it prints)
+homebox claude on|off       keep Claude running for Remote Control (phone / claude.ai/code), starts at boot
+homebox claude attach       look at the live Claude session in the terminal (Ctrl+B then D to leave it running)
 homebox ip                  this box's address on your network
 EOF
     ;;

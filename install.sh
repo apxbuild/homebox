@@ -60,7 +60,7 @@ echo "$ME ALL=(root) NOPASSWD: /usr/bin/install -m 755 $DIR/bin/homebox /usr/loc
 sudo chmod 440 /etc/sudoers.d/homebox
 sudo visudo -cf /etc/sudoers.d/homebox >/dev/null
 sudo cp systemd/*.service systemd/*.timer /etc/systemd/system/
-sudo sed -i "s|@USER@|$ME|g" /etc/systemd/system/homebox-*.service
+sudo sed -i "s|@USER@|$ME|g" /etc/systemd/system/homebox-update.service /etc/systemd/system/homebox-backup.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now homebox-update.timer homebox-backup.timer >/dev/null
 
@@ -97,6 +97,7 @@ cat <<EOF
     3. homebox mc-import <folder>    bring Opawa Place across from the Windows PC
     4. homebox openclaw              set up the OpenClaw agent (asks for its own API key)
     5. homebox github <token>        nightly backups of every apxbuild repo
+    6. homebox claude-install        Claude Code on the box, driven from your phone (Remote Control)
 
   Log out and back in once so 'docker' works without sudo.
 EOF

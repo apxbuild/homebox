@@ -12,6 +12,7 @@ Cam's wardrobe server (Apxbuild): an old PC running Ubuntu Server, Docker and op
 | Opawa Place Minecraft (Paper), pauses when empty, nightly backups | `homebox:25565` | [itzg/docker-minecraft-server](https://github.com/itzg/docker-minecraft-server), [itzg/docker-mc-backup](https://github.com/itzg/docker-mc-backup) |
 | OpenClaw agent, in its own container | `http://homebox:18789` | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
 | Cloudflare Tunnel, so Cloudflare can reach the voice with no router ports open | n/a | [cloudflare/cloudflared](https://github.com/cloudflare/cloudflared) |
+| Claude Code, always on: drive it from the Claude app or claude.ai/code (Remote Control) | `homebox claude-install`, then `homebox claude on` | [Claude Code](https://code.claude.com/docs/en/remote-control) |
 | Private access from anywhere (phone, laptop) | Tailscale app | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
 | Nightly mirror of every apxbuild GitHub repo | `data/backups/github` | this repo, `scripts/backup-github.sh` |
 
