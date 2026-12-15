@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up GitHub repos every night at 2am
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

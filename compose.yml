@@ -1,0 +1,127 @@
+# Homebox: Cam's wardrobe server (Apxbuild). Lives at /opt/stacks/homebox, so Dockge can manage it too.
+# Start or refresh everything:  homebox update        Settings: .env (made by install.sh, never committed)
+name: homebox
+
+x-always: &always
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # Dashboard: http://homebox  (links, live status of every container, CPU/RAM/disk, your sites up or down)
+  homepage:
+    <<: *always
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports: ["80:3000"]
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+      HOMEPAGE_VAR_HOST: ${HOMEBOX_HOST:-homebox}
+      PUID: 1000
+      PGID: 1000
+    volumes:
+      - ./config/homepage:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # Machine stats for the dashboard (and its own page on :61208)
+  glances:
+    <<: *always
+    image: nicolargo/glances:latest
+    container_name: glances
+    pid: host
+    ports: ["61208:61208"]
+    environment:
+      GLANCES_OPT: "-w"
+      TZ: Pacific/Auckland
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /etc/os-release:/etc/os-release:ro
+
+  # Manage, edit and restart the Docker stacks from a browser: http://homebox:5001
+  dockge:
+    <<: *always
+    image: louislam/dockge:1
+    container_name: dockge
+    ports: ["5001:5001"]
+    environment:
+      DOCKGE_STACKS_DIR: /opt/stacks
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/dockge:/app/data
+      - /opt/stacks:/opt/stacks
+
+  # Watches your sites and pings your phone when one goes down: http://homebox:3001
+  uptime-kuma:
+    <<: *always
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    ports: ["3001:3001"]
+    volumes:
+      - ./data/uptime-kuma:/app/data
+
+  # Kokoro-82M voice for DIGS Desk and the Pod. Free here; it cost money as a Cloudflare Container.
+  # Reached from Cloudflare through the tunnel below; renders need the KOKORO_KEY bearer.
+  kokoro:
+    <<: *always
+    build: ./kokoro
+    image: homebox/kokoro:local
+    container_name: kokoro
+    ports: ["8880:8080"]
+    environment:
+      KOKORO_KEY: ${KOKORO_KEY:?run install.sh first}
+      PORT: "8080"
+    deploy:
+      resources:
+        limits: { memory: 2g }
+
+  # Opawa Place (Paper). Pauses itself when nobody is on, so it uses almost no CPU when idle.
+  minecraft:
+    <<: *always
+    image: itzg/minecraft-server:latest
+    container_name: minecraft
+    ports: ["25565:25565"]
+    tty: true
+    stdin_open: true
+    environment:
+      EULA: "TRUE"
+      TYPE: PAPER
+      VERSION: ${MC_VERSION:-LATEST}
+      MEMORY: ${MC_MEMORY:-2G}
+      MOTD: "Opawa Place"
+      TZ: Pacific/Auckland
+      ENABLE_AUTOPAUSE: "TRUE"
+      AUTOPAUSE_TIMEOUT_EST: "600"
+      MAX_TICK_TIME: "-1"
+      RCON_PASSWORD: ${RCON_PASSWORD:?run install.sh first}
+    volumes:
+      - ./data/minecraft:/data
+
+  # Nightly world backups, kept 14 days, in data/minecraft-backups
+  minecraft-backup:
+    <<: *always
+    image: itzg/mc-backup:latest
+    container_name: minecraft-backup
+    depends_on: [minecraft]
+    environment:
+      BACKUP_INTERVAL: "24h"
+      INITIAL_DELAY: "10m"
+      PRUNE_BACKUPS_DAYS: "14"
+      PAUSE_IF_NO_PLAYERS: "true"
+      RCON_HOST: minecraft
+      RCON_PASSWORD: ${RCON_PASSWORD}
+      TZ: Pacific/Auckland
+    volumes:
+      - ./data/minecraft:/data:ro
+      - ./data/minecraft-backups:/backups
+
+  # Cloudflare Tunnel: lets Cloudflare (DIGS Desk) reach Kokoro without opening any port on your router.
+  # Off until you add CLOUDFLARE_TUNNEL_TOKEN (homebox tunnel <token>).
+  cloudflared:
+    <<: *always
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}

@@ -1,0 +1,7 @@
+- Build:
+    - GitHub (apxbuild):
+        - href: https://github.com/apxbuild
+    - Cloudflare:
+        - href: https://dash.cloudflare.com
+    - Tailscale:
+        - href: https://login.tailscale.com/admin/machines

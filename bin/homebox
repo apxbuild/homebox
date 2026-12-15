@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# homebox: one command to run the wardrobe server. 'homebox help' lists everything.
+# shellcheck disable=SC2046  # $(profiles) is split into flags on purpose
+set -euo pipefail
+DIR=/opt/stacks/homebox
+cd "$DIR"
+DOCKER=docker; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
+dc() { $DOCKER compose --env-file .env "$@"; }
+profiles() { grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.\+' .env && echo "--profile tunnel" || true; }
+setenv() { sed -i "s|^$1=.*|$1=$2|" .env; }
+getenv() { grep "^$1=" .env | cut -d= -f2-; }
+
+case "${1:-help}" in
+  status)
+    dc $(profiles) ps --format 'table {{.Name}}\t{{.Status}}'
+    echo; df -h / | tail -1 | awk '{print "Disk: "$3" used of "$2" ("$5")"}'
+    free -h | awk '/Mem/ {print "RAM:  "$3" used of "$2}'
+    ;;
+  update)
+    git pull --ff-only -q || echo "(could not pull the kit; carrying on with the local copy)"
+    cmp -s "$DIR/bin/homebox" /usr/local/bin/homebox || sudo -n /usr/bin/install -m 755 "$DIR/bin/homebox" /usr/local/bin/homebox || true
+    dc $(profiles) pull -q
+    dc build --pull -q kokoro
+    dc $(profiles) up -d --remove-orphans
+    $DOCKER image prune -f >/dev/null
+    [ -d /opt/stacks/openclaw ] && (cd /opt/stacks/openclaw && $DOCKER compose pull -q openclaw-gateway openclaw-cli && $DOCKER compose up -d openclaw-gateway) || true
+    echo "Updated."
+    ;;
+  logs)    dc $(profiles) logs -f --tail 100 ${2:-} ;;
+  restart) dc $(profiles) restart ${2:-} ;;
+  tunnel)
+    [ -n "${2:-}" ] || { echo "Usage: homebox tunnel <token from Cloudflare Zero Trust > Networks > Tunnels>"; exit 1; }
+    setenv CLOUDFLARE_TUNNEL_TOKEN "$2"
+    dc --profile tunnel up -d cloudflared
+    echo "Tunnel running. In Cloudflare, give it a public hostname (e.g. voice.apxbuild.co.nz) pointing to http://kokoro:8080"
+    ;;
+  voice-key)
+    echo "KOKORO_KEY (DIGS Desk secret):"; getenv KOKORO_KEY ;;
+  github)
+    [ -n "${2:-}" ] || { echo "Usage: homebox github <fine-grained token, read-only Contents>"; exit 1; }
+    setenv GITHUB_TOKEN "$2"; "$DIR/scripts/backup-github.sh" ;;
+  backup)
+    "$DIR/scripts/backup-github.sh" ;;
+  mc-import)
+    SRC="${2:-}"
+    [ -d "$SRC" ] || { echo "Usage: homebox mc-import <folder copied from C:\\Users\\User\\OpawaServer>"; exit 1; }
+    dc stop minecraft minecraft-backup
+    STAMP=$(date +%Y%m%d-%H%M)
+    [ -n "$(ls -A data/minecraft 2>/dev/null)" ] && sudo mv data/minecraft "data/minecraft-before-import-$STAMP"
+    sudo mkdir -p data/minecraft
+    sudo cp -a "$SRC"/. data/minecraft/
+    sudo rm -f data/minecraft/*.jar data/minecraft/*.bat data/minecraft/*.cmd
+    sudo chown -R 1000:1000 data/minecraft
+    dc up -d minecraft minecraft-backup
+    echo "Opawa Place imported. Watch it start with: homebox logs minecraft"
+    ;;
+  mc)
+    shift; $DOCKER exec -i minecraft rcon-cli "$@" ;;
+  openclaw)
+    OC=/opt/stacks/openclaw
+    [ -d "$OC/.git" ] || git clone -q https://github.com/openclaw/openclaw.git "$OC"
+    cd "$OC" && git pull --ff-only -q || true
+    echo "OpenClaw runs in its own container with its own files: it cannot see the rest of this box."
+    echo "Give it its OWN API key with a spending limit, and its own chat account (e.g. a new Telegram bot)."
+    [ "$DOCKER" = docker ] || { echo "Log out and back in first (so you can use docker without sudo), then run homebox openclaw again."; exit 1; }
+    export OPENCLAW_IMAGE="ghcr.io/openclaw/openclaw:latest"
+    ./scripts/docker/setup.sh
+    ;;
+  ip) hostname -I | awk '{print $1}' ;;
+  help|*)
+    cat <<EOF
+homebox status              what's running, disk and RAM
+homebox update              pull the latest kit and images, restart what changed (runs itself every Sunday 3am)
+homebox logs [service]      follow logs (homepage, kokoro, minecraft, uptime-kuma, dockge, cloudflared...)
+homebox restart [service]   restart one service, or everything
+homebox tunnel <token>      connect the Cloudflare Tunnel (so DIGS Desk can use the voice)
+homebox voice-key           show the Kokoro secret to give DIGS Desk
+homebox github <token>      save a GitHub token and back up every repo now (then nightly at 2am)
+homebox backup              run the GitHub backup now
+homebox mc-import <folder>  bring an existing Minecraft server folder across
+homebox mc <command>        run a Minecraft console command, e.g. homebox mc list
+homebox openclaw            install / reconfigure the OpenClaw agent
+homebox ip                  this box's address on your network
+EOF
+    ;;
+esac

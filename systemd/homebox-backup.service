@@ -1,0 +1,9 @@
+[Unit]
+Description=Homebox nightly GitHub backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=/opt/stacks/homebox/scripts/backup-github.sh

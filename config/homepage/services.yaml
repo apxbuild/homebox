@@ -1,0 +1,78 @@
+- Homebox:
+    - Dockge:
+        icon: dockge.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:5001
+        description: Start, stop and edit stacks
+        server: local
+        container: dockge
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:3001
+        description: Site checks and phone alerts
+        server: local
+        container: uptime-kuma
+    - Glances:
+        icon: glances.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:61208
+        description: Full machine stats
+        server: local
+        container: glances
+    - OpenClaw:
+        icon: mdi-robot-outline
+        href: http://{{HOMEPAGE_VAR_HOST}}:18789
+        description: Agent control panel (after homebox openclaw)
+- Voice & Games:
+    - Kokoro voice:
+        icon: mdi-microphone-outline
+        href: http://{{HOMEPAGE_VAR_HOST}}:8880/health
+        description: DIGS Desk and Pod narration
+        server: local
+        container: kokoro
+    - Opawa Place:
+        icon: minecraft.png
+        description: "Minecraft: {{HOMEPAGE_VAR_HOST}}:25565"
+        server: local
+        container: minecraft
+        widget:
+          type: minecraft
+          url: udp://minecraft:25565
+    - Cloudflare Tunnel:
+        icon: cloudflare.png
+        description: Lets DIGS Desk reach the voice
+        server: local
+        container: cloudflared
+- Apxbuild sites:
+    - Apxbuild:
+        href: https://apxbuild.co.nz
+        siteMonitor: https://apxbuild.co.nz
+    - Kingfall:
+        href: https://kingfall.apxbuild.co.nz
+        siteMonitor: https://kingfall.apxbuild.co.nz
+    - Pod:
+        href: https://pod.apxbuild.co.nz
+        siteMonitor: https://pod.apxbuild.co.nz
+    - DIGS Desk:
+        href: https://digs-desk.junktioncrew.workers.dev
+        siteMonitor: https://digs-desk.junktioncrew.workers.dev
+    - ShiftScript:
+        href: https://shiftscript.nz
+        siteMonitor: https://shiftscript.nz
+    - Court Vision:
+        href: https://courtvision.cloud
+        siteMonitor: https://courtvision.cloud
+    - BYPASS:
+        href: https://bypasshormuz.com
+        siteMonitor: https://bypasshormuz.com
+    - Snails HQ:
+        href: https://snailshq.nz
+        siteMonitor: https://snailshq.nz
+- ITS sites:
+    - ITS website:
+        href: https://its.ac.nz
+        siteMonitor: https://its.ac.nz
+    - Credit Gap Finder:
+        href: https://credits.its.ac.nz
+        siteMonitor: https://credits.its.ac.nz
+    - Quote calculator:
+        href: https://calculator.its.ac.nz
+        siteMonitor: https://calculator.its.ac.nz

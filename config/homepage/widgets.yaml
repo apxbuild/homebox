@@ -1,0 +1,23 @@
+- resources:
+    cpu: true
+    memory: true
+    disk: /
+    uptime: true
+- glances:
+    url: http://glances:61208
+    version: 4
+    cpu: true
+    mem: true
+    cputemp: true
+    label: Machine
+- datetime:
+    text_size: l
+    format:
+      timeStyle: short
+      dateStyle: medium
+- openmeteo:
+    label: Palmy
+    latitude: -40.3523
+    longitude: 175.6082
+    timezone: Pacific/Auckland
+    units: metric

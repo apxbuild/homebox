@@ -1,0 +1,18 @@
+title: Homebox
+description: Apxbuild wardrobe server
+theme: dark
+color: stone
+headerStyle: clean
+layout:
+  Homebox:
+    style: row
+    columns: 4
+  Voice & Games:
+    style: row
+    columns: 3
+  Apxbuild sites:
+    style: row
+    columns: 4
+  ITS sites:
+    style: row
+    columns: 4
