@@ -16,7 +16,7 @@ sudo -v
 say "Updating Ubuntu and installing the basics"
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq upgrade
-sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq install git curl jq ufw avahi-daemon unattended-upgrades ca-certificates openssl restic unzip tmux
+sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq install git curl jq ufw avahi-daemon unattended-upgrades ca-certificates openssl restic unzip tmux console-setup fonts-terminus-otb
 
 say "Making it a server: name, time zone, never sleep, security updates on"
 sudo hostnamectl set-hostname homebox
@@ -40,7 +40,7 @@ sudo mkdir -p /opt/stacks
 sudo chown "$ME":"$ME" /opt/stacks
 if [ -d "$DIR/.git" ]; then git -c safe.directory="$DIR" -C "$DIR" pull --ff-only; else git clone -q "$REPO" "$DIR"; fi
 cd "$DIR"
-mkdir -p data/minecraft data/minecraft-backups data/backups/github data/dockge data/uptime-kuma data/n8n \
+mkdir -p data/mcp/requests data/mcp/results data/minecraft data/minecraft-backups data/backups/github data/dockge data/uptime-kuma data/n8n \
   data/audiobookshelf/config data/audiobookshelf/metadata data/changedetection data/speaches data/demucs-cache \
   data/navidrome data/liner-notes data/factory media/audiobooks media/podcasts media/stems media/music/Shows
 sudo restic self-update >/dev/null 2>&1 || true
@@ -67,10 +67,19 @@ sudo /usr/bin/install -m 755 "$DIR/bin/homebox" /usr/local/bin/homebox
 echo "$ME ALL=(root) NOPASSWD: /usr/bin/install -m 755 $DIR/bin/homebox /usr/local/bin/homebox" | sudo tee /etc/sudoers.d/homebox >/dev/null
 sudo chmod 440 /etc/sudoers.d/homebox
 sudo visudo -cf /etc/sudoers.d/homebox >/dev/null
-sudo cp systemd/*.service systemd/*.timer /etc/systemd/system/
-sudo sed -i "s|@USER@|$ME|g" /etc/systemd/system/homebox-update.service /etc/systemd/system/homebox-backup.service
+sudo cp systemd/*.service systemd/*.timer systemd/*.path /etc/systemd/system/
+sudo sed -i "s|@USER@|$ME|g" /etc/systemd/system/homebox-update.service /etc/systemd/system/homebox-backup.service \
+  /etc/systemd/system/homebox-mcp-actions.service /etc/systemd/system/homebox-screen.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now homebox-update.timer homebox-backup.timer homebox-offsite.timer >/dev/null
+sudo systemctl enable --now homebox-update.timer homebox-backup.timer homebox-offsite.timer homebox-mcp-actions.path >/dev/null
+
+say "The dashboard on the PC's own screen, and when you sign in"
+sudo install -m 644 config/profile.d-homebox.sh /etc/profile.d/homebox.sh
+# big, clear console font for whatever old monitor is plugged in
+sudo sed -i 's/^FONTFACE=.*/FONTFACE="TerminusBold"/; s/^FONTSIZE=.*/FONTSIZE="12x24"/' /etc/default/console-setup 2>/dev/null && sudo setupcon --force 2>/dev/null || true
+echo "Homebox - dashboard http://\4   (screen: Alt+F1, sign in: Alt+F2)" | sudo tee /etc/issue >/dev/null
+sudo systemctl mask getty@tty1 >/dev/null 2>&1 || true
+sudo systemctl enable homebox-screen >/dev/null
 
 say "Firewall: only your home network and your Tailscale devices can reach it"
 sudo ufw --force reset >/dev/null
@@ -89,6 +98,7 @@ fi
 say "Building and starting everything (first time takes 10-30 minutes)"
 sudo docker compose --env-file .env build --pull kokoro
 sudo docker compose --env-file .env up -d --remove-orphans
+sudo systemctl start homebox-screen || true
 
 IP=$(hostname -I | awk '{print $1}')
 NEXT="
@@ -103,6 +113,7 @@ NEXT="
     6. homebox ai-players <key>           AI players in Opawa Place (OpenRouter key with a spend limit)
     7. homebox openclaw                   the OpenClaw agent
     8. homebox github <token>             nightly mirror of every apxbuild repo
+    9. homebox mcp-key                    connect Claude to the box (claude.ai, phone, Claude Code)
 "
 echo "$NEXT" | sudo tee /etc/motd >/dev/null
 say "Starting the AI radio station (SUB/WAVE)"

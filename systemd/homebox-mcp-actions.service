@@ -1,0 +1,7 @@
+[Unit]
+Description=Run homebox MCP requests (restart a service, update)
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=/opt/stacks/homebox/scripts/mcp-actions.sh

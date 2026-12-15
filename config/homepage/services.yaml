@@ -17,6 +17,17 @@
         description: Full machine stats
         server: local
         container: glances
+    - Claude connector:
+        icon: mdi-robot-outline
+        description: MCP at :8765/mcp - 'homebox mcp-key' to connect
+        server: local
+        container: mcp
+    - Podcast feeds:
+        icon: mdi-podcast
+        href: http://{{HOMEPAGE_VAR_HOST}}:8791/api/status
+        description: Shows, next runs, last results
+        server: local
+        container: factory
     - OpenClaw:
         icon: mdi-robot-outline
         href: http://{{HOMEPAGE_VAR_HOST}}:18789

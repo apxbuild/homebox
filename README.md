@@ -47,6 +47,19 @@ curl -fsSL https://raw.githubusercontent.com/apxbuild/homebox/main/install.sh | 
 
 **Before it goes in the wardrobe:** in the BIOS, set **"Restore on AC power loss" to "Power On"**, so it comes back by itself after a power cut. Leave a few centimetres of air around it.
 
+## The dashboard, on the screen and in Claude
+
+- **Browser:** http://homebox (Homepage): every service, live stats, your sites, podcast feeds.
+- **The PC's own screen:** plug in any monitor and it shows the live homebox dashboard (services up/down, CPU/RAM/disk,
+  podcasts, backups), refreshing every 15 s. Sign in with Alt+F2. `homebox screen off` gives tty1 back to a login.
+- **Terminal:** the same dashboard prints whenever you sign in (SSH or Alt+F2), or run `homebox dash`.
+- **Claude (MCP):** `homebox mcp-key` shows the key and how to add it. Tools: `homebox_status`, `service_logs`,
+  `restart_service`, `update_homebox`, `podcast_shows`, `podcast_test`, `podcast_run`, `web_search`, `song_notes`,
+  `minecraft`. It reads Docker through a read-only proxy; restarts and updates are handed to the host's
+  `homebox-mcp-actions` watcher, which only accepts "restart <homebox service>" and "update". No shell, no files.
+  No webhooks needed: Claude calls in. For claude.ai and the phone, add a tunnel hostname (e.g. mcp.apxbuild.co.nz ->
+  http://mcp:8765) and put `Authorization: Bearer <key>` under the connector's Request headers.
+
 ## Bring Opawa Place across
 
 The server zip (`opawa-place-server.zip`: Paper 26.3, the LiDAR-built Opawa Place world) goes straight in. From the Windows PC (PowerShell):

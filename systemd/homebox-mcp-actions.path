@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for homebox MCP requests (restart a service, update)
+
+[Path]
+PathExistsGlob=/opt/stacks/homebox/data/mcp/requests/*.req
+MakeDirectory=yes
+
+[Install]
+WantedBy=multi-user.target

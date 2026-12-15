@@ -1,0 +1,18 @@
+[Unit]
+Description=Homebox live dashboard on the PC's own screen (sign in on Alt+F2)
+After=docker.service network-online.target
+Conflicts=getty@tty1.service
+
+[Service]
+ExecStart=/usr/sbin/runuser -u @USER@ -- /opt/stacks/homebox/scripts/dash.sh --live
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Environment=TERM=linux
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

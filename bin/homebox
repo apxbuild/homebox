@@ -16,7 +16,7 @@ sync_env() {
     case "$line" in ''|'#'*) continue ;; esac
     grep -q "^$k=" .env || echo "$line" >> .env
   done < .env.example
-  for k in KOKORO_KEY SPEACHES_KEY N8N_KEY RESTIC_PASSWORD SEARXNG_SECRET RADIO_ADMIN_PASS; do
+  for k in KOKORO_KEY SPEACHES_KEY N8N_KEY RESTIC_PASSWORD SEARXNG_SECRET RADIO_ADMIN_PASS MCP_KEY; do
     [ -n "$(getenv $k)" ] || setenv "$k" "$(openssl rand -hex 24)"
   done
   [ -n "$(getenv RCON_PASSWORD)" ] || setenv RCON_PASSWORD "$(openssl rand -hex 16)"
@@ -54,6 +54,22 @@ case "${1:-help}" in
     setenv CLOUDFLARE_TUNNEL_TOKEN "$2"
     dc --profile tunnel up -d cloudflared
     echo "Tunnel running. In Cloudflare, give it a public hostname (e.g. voice.apxbuild.co.nz) pointing to http://kokoro:8080"
+    ;;
+  dash) exec "$DIR/scripts/dash.sh" "${@:2}" ;;
+  screen)
+    case "${2:-}" in
+      off) sudo systemctl disable --now homebox-screen && sudo systemctl unmask getty@tty1 && sudo systemctl start getty@tty1 ;;
+      *)   sudo systemctl mask getty@tty1 && sudo systemctl enable --now homebox-screen ;;
+    esac ;;
+  mcp-key)
+    cat <<EOF2
+Claude connector (MCP) for the homebox
+  Inside your network:  http://homebox:8765/mcp        (Claude Code: claude mcp add --transport http homebox <url> --header "Authorization: Bearer <key>")
+  From claude.ai/phone: add a public hostname in Cloudflare Zero Trust > Networks > Tunnels > your tunnel:
+                        mcp.apxbuild.co.nz  ->  http://mcp:8765   then use https://mcp.apxbuild.co.nz/mcp
+  claude.ai: Settings > Connectors > Add custom connector > URL above; Request headers:
+                        Authorization: Bearer $(getenv MCP_KEY)
+EOF2
     ;;
   voice-key)
     echo "KOKORO_KEY (DIGS Desk secret):"; getenv KOKORO_KEY ;;
@@ -185,6 +201,8 @@ EOF2
   help|*)
     cat <<EOF
 homebox status              what's running, disk and RAM
+homebox dash                the dashboard in the terminal (the PC's own screen shows it live; homebox screen off|on)
+homebox mcp-key             the Claude connector key and how to add it
 homebox update              pull the latest kit and images, restart what changed (runs itself every Sunday 3am)
 homebox logs [service]      follow logs (homepage, kokoro, minecraft, uptime-kuma, dockge, cloudflared...)
 homebox restart [service]   restart one service, or everything

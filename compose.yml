@@ -288,12 +288,42 @@ services:
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      RUN_KEY: ${MCP_KEY:-}   # POST /api/run/<show> (the MCP uses it)
     volumes:
       - ./factory/recipes:/recipes:ro
       - ./media/podcasts:/podcasts
       - ./media/music/Shows:/shows
       - ./data/factory:/data
     depends_on: [kokoro, searxng]
+
+  # Read-only window on Docker for the MCP: it can list containers and read logs, but can't start, change or create anything.
+  docker-proxy:
+    <<: *always
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: docker-proxy
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # MCP for Claude: http://homebox:8765/mcp (and through the tunnel). Needs 'Authorization: Bearer <MCP_KEY>'.
+  # Looks at everything; can only restart homebox services, update, make podcasts, search, look up songs, and run
+  # Minecraft commands. Restarts/updates are handed to the host (scripts/mcp-actions.sh), never done from inside.
+  mcp:
+    <<: *always
+    build: ./mcp
+    image: homebox/mcp:local
+    container_name: mcp
+    ports: ["8765:8765"]
+    environment:
+      MCP_KEY: ${MCP_KEY:?run install.sh first}
+      DOCKER_HOST: http://docker-proxy:2375
+      RCON_PASSWORD: ${RCON_PASSWORD}
+      RCON_HOST: minecraft
+    volumes:
+      - ./data/mcp:/data
+    depends_on: [docker-proxy]
 
   # Cloudflare Tunnel: lets Cloudflare (DIGS Desk) reach Kokoro without opening any port on your router.
   # Off until you add CLOUDFLARE_TUNNEL_TOKEN (homebox tunnel <token>).

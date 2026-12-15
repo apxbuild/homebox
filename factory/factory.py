@@ -374,6 +374,33 @@ def r2_upload(r, slug_dir, files):
 
 
 # ---------- the run ----------
+def record(slug, **res):
+    """Last result per show, for the screen dashboard and the MCP (works for scheduled and manual runs)."""
+    path = os.path.join(DATA, "results.json")
+    try:
+        allr = json.load(open(path)) if os.path.exists(path) else {}
+    except Exception:
+        allr = {}
+    allr[slug] = {**res, "at": datetime.now().astimezone().isoformat(timespec="minutes")}
+    os.makedirs(DATA, exist_ok=True)
+    json.dump(allr, open(path, "w"), indent=1)
+
+
+def status():
+    path = os.path.join(DATA, "results.json")
+    try:
+        res = json.load(open(path)) if os.path.exists(path) else {}
+    except Exception:
+        res = {}
+    out = {}
+    for slug, r in recipes().items():
+        nxt = croniter(r["schedule"], datetime.now()).get_next(datetime).isoformat(timespec="minutes") if r.get("schedule") else None
+        out[slug] = {"name": r["name"], "next": nxt, "running": slug in _running, "feed": f"{FEED_BASE}/{slug}/feed.xml",
+                     "last": res.get(slug)}
+    return out
+
+
+
 def run(slug, test=False):
     r = recipes()[slug]
     if slug in _running:
@@ -421,9 +448,12 @@ def run(slug, test=False):
             for old in sorted(os.listdir(show_dir))[:-int(r.get("air_keep", 7))]:
                 os.remove(os.path.join(show_dir, old))
         log(slug, f"published '{w['title']}' ({duration}s) -> {FEED_BASE}/{slug}/feed.xml")
+        record(slug, ok=True, title=w["title"])
         return ep
     except Exception as ex:
         log(slug, f"FAILED: {ex}\n{traceback.format_exc()}")
+        if not test:
+            record(slug, ok=False, error=str(ex)[:300])
         if test:
             raise
     finally:
@@ -448,12 +478,50 @@ def scheduler():
         time.sleep(30)
 
 
+class Handler(SimpleHTTPRequestHandler):
+    """Feeds as static files, plus GET /api/status and POST /api/run/<slug>[?test=1] (needs RUN_KEY) for the MCP."""
+    def log_message(self, *a):
+        pass
+
+    def _json(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path.startswith("/api/status"):
+            return self._json(200, status())
+        return super().do_GET()
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))
+        key = os.environ.get("RUN_KEY", "")
+        if not key or self.headers.get("Authorization", "") != "Bearer " + key:
+            return self._json(401, {"error": "locked"})
+        m = re.match(r"^/api/run/([\w-]+)(\?test=1)?$", self.path)
+        if not m or m.group(1) not in recipes():
+            return self._json(404, {"error": "no such show", "shows": list(recipes())})
+        slug = m.group(1)
+        if slug in _running:
+            return self._json(409, {"error": "already running"})
+        if m.group(2):  # script only, returned straight away (about a minute)
+            try:
+                w = run(slug, test=True)
+                return self._json(200, {"title": w["title"], "words": len(w["script"].split()), "script": w["script"]})
+            except Exception as ex:
+                return self._json(500, {"error": str(ex)[:500]})
+        threading.Thread(target=run, args=(slug,), daemon=True).start()
+        return self._json(202, {"started": slug, "check": "/api/status"})
+
+
 def serve():
     os.makedirs(PODCASTS, exist_ok=True)
     os.makedirs(DATA, exist_ok=True)
     threading.Thread(target=scheduler, daemon=True).start()
-    handler = partial(SimpleHTTPRequestHandler, directory=PODCASTS)
-    handler.log_message = lambda *a: None
+    handler = partial(Handler, directory=PODCASTS)
     print(f"factory: feeds on :8791, recipes {list(recipes())}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 8791), handler).serve_forever()
 
