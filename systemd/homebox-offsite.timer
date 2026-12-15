@@ -1,0 +1,10 @@
+[Unit]
+Description=Offsite backup every night at 4am
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target

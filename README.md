@@ -13,6 +13,13 @@ Cam's wardrobe server (Apxbuild): an old PC running Ubuntu Server, Docker and op
 | OpenClaw agent, in its own container | `http://homebox:18789` | [openclaw/openclaw](https://github.com/openclaw/openclaw) |
 | Cloudflare Tunnel, so Cloudflare can reach the voice with no router ports open | n/a | [cloudflare/cloudflared](https://github.com/cloudflare/cloudflared) |
 | Claude Code, always on: drive it from the Claude app or claude.ai/code (Remote Control) | `homebox claude-install`, then `homebox claude on` | [Claude Code](https://code.claude.com/docs/en/remote-control) |
+| Audiobooks, DIGS cuts, podcasts and e-books, with phone apps | `http://homebox:13378` | [advplyr/audiobookshelf](https://github.com/advplyr/audiobookshelf) |
+| Speech to text (Whisper), OpenAI-compatible; `homebox transcribe` | `http://homebox:8000` | [speaches-ai/speaches](https://github.com/speaches-ai/speaches) |
+| Song stem splitting; `homebox stems` | `media/stems/out` | [adefossez/demucs](https://github.com/adefossez/demucs) |
+| Web page change alerts (NZQA, TEC, MoE, competitors) | `http://homebox:5000` | [dgtlmoon/changedetection.io](https://github.com/dgtlmoon/changedetection.io) |
+| Automations and AI workflows | `http://homebox:5678` | [n8n-io/n8n](https://github.com/n8n-io/n8n) |
+| AI players in Opawa Place (Kowhai, Tui, Weka); `homebox ai-players` | `http://homebox:8081` | [mindcraft-bots/mindcraft](https://github.com/mindcraft-bots/mindcraft), [ViaBackwards](https://github.com/ViaVersion/ViaBackwards) |
+| Nightly encrypted offsite backup to Cloudflare R2 (`homebox-backup` bucket); `homebox offsite` | R2 | [restic/restic](https://github.com/restic/restic) |
 | Private access from anywhere (phone, laptop) | Tailscale app | [tailscale/tailscale](https://github.com/tailscale/tailscale) |
 | Nightly mirror of every apxbuild GitHub repo | `data/backups/github` | this repo, `scripts/backup-github.sh` |
 
@@ -20,15 +27,18 @@ The machine updates itself: Ubuntu security patches daily, and the containers ev
 
 ## Install
 
-1. Write **Ubuntu Server 24.04 LTS** to a USB stick with Rufus. Boot the old PC from it and install with the defaults: username `cam`, **Install OpenSSH server** ticked, the whole disk.
-2. Plug in the ethernet cable. Log in on the PC itself, or from Windows with `ssh cam@<the IP it shows>`, then run:
+**Hands-free (recommended).**
+1. Write **Ubuntu Server 24.04 LTS** to a USB stick with Rufus. If Rufus asks, choose **ISO image mode** (not DD).
+2. Copy [`usb/autoinstall.yaml`](usb/autoinstall.yaml) into the top folder of the stick.
+3. Plug ethernet into the old PC, boot it from the stick (F12/F11/Esc at power-on), and confirm the autoinstall. It asks only your name, server name (`homebox`), username (`cam`) and password. **It wipes the PC's biggest disk.**
+4. It reboots and installs the whole kit by itself (10 to 30 minutes). Log in and follow the next steps it shows, or watch progress with `sudo tail -f /var/log/homebox-firstboot.log`.
 
-   ```
-   cd ~
-   curl -fsSL https://raw.githubusercontent.com/apxbuild/homebox/main/install.sh | bash
-   ```
+**By hand.** Install Ubuntu Server with the defaults (username `cam`, OpenSSH ticked), then:
 
-3. Follow the next steps it prints. Run `homebox help` at any time.
+```
+cd ~
+curl -fsSL https://raw.githubusercontent.com/apxbuild/homebox/main/install.sh | bash
+```
 
 **Before it goes in the wardrobe:** in the BIOS, set **"Restore on AC power loss" to "Power On"**, so it comes back by itself after a power cut. Leave a few centimetres of air around it.
 
@@ -58,6 +68,18 @@ homebox voice-key
 ```
 
 Give DIGS Desk that key as the `KOKORO_KEY` secret, and the tunnel's public URL as `KOKORO_URL`. The desk uses this box first, then falls back to Workers AI, and no longer wakes the paid Cloudflare container.
+
+## If the box dies
+
+Everything important is in the R2 bucket `homebox-backup`, encrypted with the restic password (`homebox offsite-password`, which you saved somewhere else). On a new box: install the kit, then
+
+```
+cd /opt/stacks/homebox
+export RESTIC_REPOSITORY=s3:https://<account-id>.r2.cloudflarestorage.com/homebox-backup RESTIC_PASSWORD=<saved password> AWS_ACCESS_KEY_ID=<id> AWS_SECRET_ACCESS_KEY=<secret>
+sudo -E restic restore latest --target /
+sudo tar -xzf data/minecraft-backups/<newest>.tgz -C data/minecraft   # newest nightly world backup
+homebox update
+```
 
 ## Safety
 

@@ -21,6 +21,31 @@
         icon: mdi-robot-outline
         href: http://{{HOMEPAGE_VAR_HOST}}:18789
         description: Agent control panel (after homebox openclaw)
+- Studio:
+    - Audiobookshelf:
+        icon: audiobookshelf.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:13378
+        description: Audiobooks, DIGS, podcasts (phone apps)
+        server: local
+        container: audiobookshelf
+    - Speaches:
+        icon: mdi-text-to-speech
+        href: http://{{HOMEPAGE_VAR_HOST}}:8000
+        description: Whisper speech to text (homebox transcribe)
+        server: local
+        container: speaches
+    - n8n:
+        icon: n8n.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:5678
+        description: Automations and AI workflows
+        server: local
+        container: n8n
+    - Change alerts:
+        icon: changedetection-io.png
+        href: http://{{HOMEPAGE_VAR_HOST}}:5000
+        description: NZQA, TEC, MoE and competitor page changes
+        server: local
+        container: changedetection
 - Voice & Games:
     - Kokoro voice:
         icon: mdi-microphone-outline
@@ -36,6 +61,12 @@
         widget:
           type: minecraft
           url: udp://minecraft:25565
+    - AI players:
+        icon: mdi-account-group
+        href: http://{{HOMEPAGE_VAR_HOST}}:8081
+        description: Kowhai, Tui and Weka (homebox ai-players)
+        server: local
+        container: mindcraft
     - Cloudflare Tunnel:
         icon: cloudflare.png
         description: Lets DIGS Desk reach the voice

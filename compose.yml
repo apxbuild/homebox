@@ -93,6 +93,10 @@ services:
       MODE: creative
       DIFFICULTY: peaceful
       MAX_PLAYERS: "10"
+      # lets older Minecraft versions join (the Mindcraft AI players speak 1.21.x)
+      MODRINTH_PROJECTS: "viaversion,viabackwards"
+      # TRUE = real Minecraft accounts only. homebox ai-players sets FALSE so the bots can join (server is home/Tailscale only)
+      ONLINE_MODE: ${MC_ONLINE_MODE:-TRUE}
       TZ: Pacific/Auckland
       ENABLE_AUTOPAUSE: "TRUE"
       AUTOPAUSE_TIMEOUT_EST: "600"
@@ -118,6 +122,110 @@ services:
     volumes:
       - ./data/minecraft:/data:ro
       - ./data/minecraft-backups:/backups
+
+  # Speech to text (Whisper) and more voices, OpenAI-compatible: http://homebox:8000  (needs SPEACHES_KEY)
+  speaches:
+    <<: *always
+    image: ghcr.io/speaches-ai/speaches:latest-cpu
+    container_name: speaches
+    ports: ["8000:8000"]
+    environment:
+      API_KEY: ${SPEACHES_KEY:?run install.sh first}
+      STT_MODEL_TTL: "600"
+      TTS_MODEL_TTL: "600"
+    volumes:
+      - ./data/speaches:/home/ubuntu/.cache/huggingface/hub
+    deploy:
+      resources:
+        limits: { memory: 4g }
+
+  # Audiobooks, podcasts and e-books with phone apps: http://homebox:13378
+  audiobookshelf:
+    <<: *always
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    ports: ["13378:80"]
+    environment:
+      TZ: Pacific/Auckland
+    volumes:
+      - ./data/audiobookshelf/config:/config
+      - ./data/audiobookshelf/metadata:/metadata
+      - ./media/audiobooks:/audiobooks
+      - ./media/podcasts:/podcasts
+
+  # Watches web pages and tells you when they change: http://homebox:5000
+  changedetection:
+    <<: *always
+    image: ghcr.io/dgtlmoon/changedetection.io:latest
+    container_name: changedetection
+    ports: ["5000:5000"]
+    environment:
+      PLAYWRIGHT_DRIVER_URL: ws://browser:3000
+      BASE_URL: http://${HOMEBOX_HOST:-homebox}:5000
+      TZ: Pacific/Auckland
+    volumes:
+      - ./data/changedetection:/datastore
+    depends_on: [browser]
+
+  # Real Chrome for changedetection (pages that need JavaScript)
+  browser:
+    <<: *always
+    image: dgtlmoon/sockpuppetbrowser:latest
+    container_name: browser
+    cap_add: [SYS_ADMIN]
+    environment:
+      MAX_CONCURRENT_CHROME_PROCESSES: "2"
+    deploy:
+      resources:
+        limits: { memory: 1g }
+
+  # Visual automations and AI agent workflows: http://homebox:5678
+  n8n:
+    <<: *always
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    ports: ["5678:5678"]
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_KEY:?run install.sh first}
+      N8N_SECURE_COOKIE: "false"
+      N8N_HOST: ${HOMEBOX_HOST:-homebox}
+      GENERIC_TIMEZONE: Pacific/Auckland
+      TZ: Pacific/Auckland
+      N8N_RUNNERS_ENABLED: "true"
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      - ./media:/media
+
+  # Stem splitting on demand (not always running): homebox stems <file>
+  demucs:
+    build: ./demucs
+    image: homebox/demucs:local
+    container_name: demucs
+    profiles: ["tools"]
+    volumes:
+      - ./media/stems:/work
+      - ./data/demucs-cache:/root/.cache/torch
+
+  # AI players for Opawa Place (Mindcraft). Off until: homebox ai-players <openrouter-key>
+  mindcraft:
+    <<: *always
+    build: ${MINDCRAFT_DIR:-/opt/stacks/mindcraft}
+    image: homebox/mindcraft:local
+    container_name: mindcraft
+    profiles: ["ai"]
+    depends_on: [minecraft]
+    ports: ["8081:8080"]
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      SETTINGS_JSON: >-
+        {"host":"minecraft","port":25565,"auth":"offline","minecraft_version":"1.21.6",
+        "base_profile":"assistant","render_bot_view":false,"allow_insecure_coding":false,
+        "profiles":["./profiles/homebox/kowhai.json","./profiles/homebox/tui.json","./profiles/homebox/weka.json"]}
+    volumes:
+      - ./config/mindcraft:/app/profiles/homebox:ro
+    deploy:
+      resources:
+        limits: { memory: 1500m }
 
   # Cloudflare Tunnel: lets Cloudflare (DIGS Desk) reach Kokoro without opening any port on your router.
   # Off until you add CLOUDFLARE_TUNNEL_TOKEN (homebox tunnel <token>).

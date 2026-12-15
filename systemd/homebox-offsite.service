@@ -1,0 +1,8 @@
+[Unit]
+Description=Homebox nightly offsite backup to Cloudflare R2 (restic)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stacks/homebox/scripts/offsite-backup.sh

@@ -6,9 +6,27 @@ DIR=/opt/stacks/homebox
 cd "$DIR"
 DOCKER=docker; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
 dc() { $DOCKER compose --env-file .env "$@"; }
-profiles() { grep -q '^CLOUDFLARE_TUNNEL_TOKEN=.\+' .env && echo "--profile tunnel" || true; }
 setenv() { sed -i "s|^$1=.*|$1=$2|" .env; }
-getenv() { grep "^$1=" .env | cut -d= -f2-; }
+getenv() { grep "^$1=" .env | cut -d= -f2- || true; }
+# Adds any settings new in .env.example to .env and fills empty secrets, keeping everything already set
+sync_env() {
+  touch .env; chmod 600 .env
+  while IFS= read -r line; do
+    k=${line%%=*}
+    case "$line" in ''|'#'*) continue ;; esac
+    grep -q "^$k=" .env || echo "$line" >> .env
+  done < .env.example
+  for k in KOKORO_KEY SPEACHES_KEY N8N_KEY RESTIC_PASSWORD; do
+    [ -n "$(getenv $k)" ] || setenv "$k" "$(openssl rand -hex 24)"
+  done
+  [ -n "$(getenv RCON_PASSWORD)" ] || setenv RCON_PASSWORD "$(openssl rand -hex 16)"
+}
+profiles() {
+  p=""
+  [ -n "$(getenv CLOUDFLARE_TUNNEL_TOKEN)" ] && p="$p --profile tunnel"
+  [ -n "$(getenv OPENROUTER_API_KEY)" ] && [ -d /opt/stacks/mindcraft ] && p="$p --profile ai"
+  echo "$p"
+}
 
 case "${1:-help}" in
   status)
@@ -18,9 +36,11 @@ case "${1:-help}" in
     ;;
   update)
     git pull --ff-only -q || echo "(could not pull the kit; carrying on with the local copy)"
+    sync_env
+    [ -d /opt/stacks/mindcraft/.git ] && git -C /opt/stacks/mindcraft pull --ff-only -q || true
     cmp -s "$DIR/bin/homebox" /usr/local/bin/homebox || sudo -n /usr/bin/install -m 755 "$DIR/bin/homebox" /usr/local/bin/homebox || true
-    dc $(profiles) pull -q
-    dc build --pull -q kokoro
+    dc $(profiles) pull -q --ignore-buildable
+    dc $(profiles) build --pull -q
     dc $(profiles) up -d --remove-orphans
     $DOCKER image prune -f >/dev/null
     [ -d /opt/stacks/openclaw ] && (cd /opt/stacks/openclaw && $DOCKER compose pull -q openclaw-gateway openclaw-cli && $DOCKER compose up -d openclaw-gateway) || true
@@ -95,6 +115,40 @@ EOF2
       *)   systemctl --no-pager status "homebox-claude@$USER" | head -5 ;;
     esac
     ;;
+  sync-env) sync_env ;;
+  offsite)
+    if [ $# -ge 4 ]; then setenv R2_ACCOUNT_ID "$2"; setenv R2_ACCESS_KEY_ID "$3"; setenv R2_SECRET_ACCESS_KEY "$4"; fi
+    [ -n "$(getenv R2_ACCESS_KEY_ID)" ] || { echo "Usage: homebox offsite <account-id> <access-key-id> <secret>  (Cloudflare R2 > Manage API tokens, Object Read & Write, bucket homebox-backup)"; exit 1; }
+    sudo "$DIR/scripts/offsite-backup.sh"
+    echo; echo "Now save the backup password somewhere safe (not on this box): homebox offsite-password"
+    ;;
+  offsite-password) echo "Restic password for the R2 backups (store it in your password manager):"; getenv RESTIC_PASSWORD ;;
+  stems)
+    SRC="${2:-}"; MODE="${3:-vocals}"
+    [ -f "$SRC" ] || { echo "Usage: homebox stems <audio file> [vocals|all]   vocals = vocals + instrumental, all = vocals/drums/bass/other"; exit 1; }
+    mkdir -p media/stems; cp "$SRC" media/stems/
+    ARGS=(-n htdemucs); [ "$MODE" = all ] || ARGS+=(--two-stems=vocals)
+    dc --profile tools run --rm demucs "${ARGS[@]}" "/work/$(basename "$SRC")"
+    echo "Stems are in $DIR/media/stems/out/htdemucs/"
+    ;;
+  transcribe)
+    SRC="${2:-}"
+    [ -f "$SRC" ] || { echo "Usage: homebox transcribe <audio file> [srt|text]"; exit 1; }
+    curl -fsS http://localhost:8000/v1/audio/transcriptions -H "Authorization: Bearer $(getenv SPEACHES_KEY)" \
+      -F "file=@$SRC" -F model=Systran/faster-whisper-small -F "response_format=${3:-text}"
+    ;;
+  ai-players)
+    [ -n "${2:-}" ] && setenv OPENROUTER_API_KEY "$2"
+    [ -n "$(getenv OPENROUTER_API_KEY)" ] || { echo "Usage: homebox ai-players <OpenRouter key>  (make a NEW key with a monthly credit limit, e.g. US\$5)"; exit 1; }
+    [ -d /opt/stacks/mindcraft/.git ] || git clone -q https://github.com/mindcraft-bots/mindcraft.git /opt/stacks/mindcraft
+    setenv MC_ONLINE_MODE FALSE
+    echo "Note: the server now lets in any name (needed for the bots). It's only reachable at home and over Tailscale."
+    dc $(profiles) up -d --build minecraft mindcraft
+    echo "Kowhai, Tui and Weka are joining Opawa Place. Watch them at http://$(getenv HOMEBOX_HOST):8081"
+    ;;
+  ai-players-off)
+    dc --profile ai stop mindcraft; setenv OPENROUTER_API_KEY ""; setenv MC_ONLINE_MODE TRUE; dc up -d minecraft
+    echo "AI players off; Opawa Place is back to real Minecraft accounts only." ;;
   ip) hostname -I | awk '{print $1}' ;;
   help|*)
     cat <<EOF
@@ -112,6 +166,10 @@ homebox openclaw            install / reconfigure the OpenClaw agent
 homebox claude-install      install Claude Code (then sign in once, see what it prints)
 homebox claude on|off       keep Claude running for Remote Control (phone / claude.ai/code), starts at boot
 homebox claude attach       look at the live Claude session in the terminal (Ctrl+B then D to leave it running)
+homebox offsite <acct> <key-id> <secret>  nightly encrypted backups to Cloudflare R2 (then: homebox offsite-password)
+homebox stems <file> [vocals|all]         split a song into stems (media/stems/out)
+homebox transcribe <file> [text|srt]      speech to text with Whisper on the box
+homebox ai-players <openrouter-key>       Kowhai, Tui and Weka join Opawa Place (ai-players-off to stop)
 homebox ip                  this box's address on your network
 EOF
     ;;

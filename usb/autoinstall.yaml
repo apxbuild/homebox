@@ -1,0 +1,43 @@
+# Homebox hands-free install for Ubuntu Server 24.04 LTS.
+# Put this file in the TOP folder of the Ubuntu USB stick (made with Rufus in "ISO image" mode).
+# Boot the PC from the stick: the installer asks you to confirm, then only asks your name and password.
+# WARNING: it wipes the biggest disk in the PC.
+# After it reboots, the homebox kit installs itself (10-30 min). Watch it with:
+#   sudo tail -f /var/log/homebox-firstboot.log
+autoinstall:
+  version: 1
+  interactive-sections:
+    - identity          # you type your name, server name (homebox), username (cam) and password
+  locale: en_NZ.UTF-8
+  keyboard:
+    layout: us
+  timezone: Pacific/Auckland
+  ssh:
+    install-server: true
+    allow-pw: true
+  storage:
+    layout:
+      name: direct      # whole disk, no LVM
+  packages:
+    - git
+    - curl
+  late-commands:
+    - |
+      cat > /target/etc/systemd/system/homebox-firstboot.service <<'UNIT'
+      [Unit]
+      Description=Install the homebox kit on first boot
+      After=network-online.target
+      Wants=network-online.target
+      ConditionPathExists=!/var/lib/homebox-installed
+
+      [Service]
+      Type=oneshot
+      TimeoutStartSec=0
+      ExecStart=/bin/bash -c 'U=$(getent passwd 1000 | cut -d: -f1); curl -fsSL https://raw.githubusercontent.com/apxbuild/homebox/main/install.sh -o /root/homebox-install.sh && SUDO_USER=$U bash /root/homebox-install.sh && touch /var/lib/homebox-installed'
+      StandardOutput=append:/var/log/homebox-firstboot.log
+      StandardError=append:/var/log/homebox-firstboot.log
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+    - curtin in-target -- systemctl enable homebox-firstboot.service
