@@ -99,6 +99,17 @@ def gather(r):
         except Exception as ex:
             log(r["slug"], f"feed failed {url}: {ex}")
 
+    for page in src.get("pages", []):
+        for it in scrape_page(r["slug"], page):
+            add(it["title"], it["summary"], it["url"], it["source"], None)
+
+    if src.get("weather"):
+        try:
+            w = weather(src["weather"])
+            items.append(w); seen.add(norm_title(w["title"]))
+        except Exception as ex:
+            log(r["slug"], f"weather failed: {ex}")
+
     for s in src.get("search", []):
         q = s["q"] if isinstance(s, dict) else s
         params = {"q": q, "format": "json", "categories": "news", "language": "en",
@@ -120,6 +131,75 @@ def gather(r):
 
     items.sort(key=lambda i: i["published"] or "", reverse=True)
     return items[: src.get("max_items", 30)]
+
+
+class _Links(__import__("html.parser").parser.HTMLParser):
+    """Collects (href, text) for every link on a page, plus the page's meta description."""
+    def __init__(self):
+        super().__init__(); self.links, self._href, self._text, self.desc = [], None, [], ""
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "a" and a.get("href"):
+            self._href, self._text = a["href"], []
+        if tag == "meta" and (a.get("name") == "description" or a.get("property") == "og:description"):
+            self.desc = self.desc or a.get("content", "")
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+    def handle_endtag(self, tag):
+        if tag == "a" and self._href is not None:
+            self.links.append((self._href, re.sub(r"\s+", " ", "".join(self._text)).strip()))
+            self._href = None
+
+
+def scrape_page(slug, page):
+    """Headlines from any listing page (council news, event guides, local news topics), new ones first.
+    page: {url, name, match: regex the link must contain, min_chars: 20, max: 12, describe: 6}"""
+    from urllib.parse import urljoin
+    url, name = page["url"], page.get("name") or page["url"]
+    seen_path = os.path.join(DATA, "seen", f"{slug}.json")
+    os.makedirs(os.path.dirname(seen_path), exist_ok=True)
+    seen = set(json.load(open(seen_path))) if os.path.exists(seen_path) else set()
+    try:
+        p = _Links(); p.feed(requests.get(url, headers=UA, timeout=25).text)
+    except Exception as ex:
+        log(slug, f"page failed {url}: {ex}")
+        return []
+    pat = re.compile(page["match"]) if page.get("match") else None
+    out, dup = [], set()
+    for href, text in p.links:
+        full = urljoin(url, href).split("#")[0]
+        if len(text) < int(page.get("min_chars", 20)) or full in dup or (pat and not pat.search(full)):
+            continue
+        dup.add(full)
+        out.append({"title": text, "summary": "", "url": full, "source": name, "new": full not in seen})
+    out.sort(key=lambda i: not i["new"])  # unseen first
+    out = out[: int(page.get("max", 12))]
+    for it in out[: int(page.get("describe", 6))]:  # a line of context from each article's own description
+        try:
+            d = _Links(); d.feed(requests.get(it["url"], headers=UA, timeout=15).text[:200000]); it["summary"] = d.desc
+        except Exception:
+            pass
+    json.dump(sorted(seen | {i["url"] for i in out})[-2000:], open(seen_path, "w"))
+    return [i for i in out if i["new"]] or out[:3]
+
+
+WMO = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "fog", 51: "light drizzle", 53: "drizzle",
+       55: "heavy drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 71: "light snow", 73: "snow", 75: "heavy snow",
+       80: "showers", 81: "heavy showers", 82: "violent showers", 95: "thunderstorms", 96: "thunderstorms with hail", 99: "thunderstorms with hail"}
+
+
+def weather(cfg):
+    """Today's forecast from Open-Meteo (free, no key; data CC BY 4.0)."""
+    q = {"latitude": cfg["lat"], "longitude": cfg["lon"], "timezone": "Pacific/Auckland", "forecast_days": 2,
+         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,uv_index_max"}
+    d = requests.get(os.environ.get("OPENMETEO_URL", "https://api.open-meteo.com/v1/forecast"), params=q, headers=UA, timeout=20).json()["daily"]
+    day = lambda i: (f"{WMO.get(d['weather_code'][i], 'mixed')}, high {round(d['temperature_2m_max'][i])} and low {round(d['temperature_2m_min'][i])} degrees, "
+                     f"{d['precipitation_probability_max'][i]} percent chance of rain, winds to {round(d['wind_speed_10m_max'][i])} km/h gusting {round(d['wind_gusts_10m_max'][i])}")
+    place = cfg.get("place", "here")
+    return {"title": f"Weather for {place} today", "summary": f"Today: {day(0)}; UV index up to {round(d['uv_index_max'][0])}; "
+            f"sunrise {d['sunrise'][0][-5:]}, sunset {d['sunset'][0][-5:]}. Tomorrow: {day(1)}.",
+            "url": "https://open-meteo.com", "source": "Open-Meteo forecast", "published": datetime.now(timezone.utc).isoformat(timespec="minutes")}
 
 
 def items_text(items):

@@ -79,7 +79,7 @@ Give DIGS Desk that key as the `KOKORO_KEY` secret, and the tunnel's public URL 
 - **Music:** copy albums into `media/music` (Artist/Album folders, tagged). Navidrome picks them up within 15 minutes; liner notes are researched overnight (1am).
 - **Your own notes win:** put `data/liner-notes/notes/<Artist>.md` (e.g. from DIGS research) and the DJ uses those first.
 - **Radio setup:** `homebox radio`, then open `http://homebox:7700/onboarding` and use the settings it prints (Navidrome, Remote voice at `http://kokoro:8080`, SearXNG). The Liner notes and Station ID segments are already installed.
-- **Podcasts:** `homebox llm <key>` once, then `homebox podcast list`, `homebox podcast test bypass` (script only) and `homebox podcast run bypass`. Feeds: `http://homebox:8791/<show>/feed.xml`. New show: copy `factory/recipes/_example.yaml`.
+- **Podcasts:** `homebox llm <key>` once, then `homebox podcast list`, `homebox podcast test bypass` (script only) and `homebox podcast run bypass`. Feeds: `http://homebox:8791/<show>/feed.xml`. `palmy-daily` is a hyper-local Palmerston North show (weather from Open-Meteo, council/RNZ/Manawatū Guardian pages, Eventfinda what's on, SearXNG news). New show: copy `factory/recipes/palmy-daily.yaml`. Source types: `feeds` (RSS), `pages` (any listing page; only new links, with each article's own description), `search` (SearXNG), `weather` (lat/lon).
 - **BYPASS** runs here side by side with the live Cloudflare version (6am daily, its own feed) so you can compare before switching. Research and voice are free here; only the writing model is paid.
 
 ## If the box dies

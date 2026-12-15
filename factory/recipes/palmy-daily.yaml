@@ -1,0 +1,49 @@
+# Palmy Daily: Palmerston North in about five minutes - weather, local news, council, and what's on.
+# Sources are free: council and news pages, Eventfinda listings, SearXNG news search and Open-Meteo weather.
+# Copy this file to make any other hyper-local or niche show.
+name: "Palmy Daily"
+slug: palmy-daily
+schedule: "30 6 * * 1-5"      # 6:30am weekdays, NZ time
+host: Cam
+voice: { id: am_michael, speed: 1.0 }
+keep: 20
+air: true
+meta:
+  description: "Palmerston North in five minutes: the weather, what's happening in the city and what's on. Made with AI from local sources, linked in every episode."
+  link: https://apxbuild.co.nz
+  author: Apxbuild
+  category: News
+cover: { kicker: PALMY DAILY, subtitle: "Your city in five minutes", bg: "#14213d", accent: "#fca311", mark: APXBUILD }
+sources:
+  max_items: 40
+  min_items: 4
+  max_age_hours: 48
+  weather: { lat: -40.3523, lon: 175.6082, place: Palmerston North }
+  pages:
+    - { url: "https://www.pncc.govt.nz/News-Events/News", name: "Palmerston North City Council", match: "/News-Events/News/.+", max: 8 }
+    - { url: "https://www.rnz.co.nz/tags/Manawatu", name: "RNZ", match: "rnz\\.co\\.nz/news/.+", max: 8 }
+    - { url: "https://www.nzherald.co.nz/manawatu-guardian/", name: "Manawatū Guardian", match: "/manawatu-guardian/.+/[A-Z0-9]{10,}/?$", max: 8 }
+    - { url: "https://www.eventfinda.co.nz/whatson/events/palmerston-north/upcoming", name: "Eventfinda (what's on)", match: "eventfinda\\.co\\.nz/20\\d\\d/", max: 12, describe: 8 }
+  search:
+    - { q: "Palmerston North", time_range: day }
+    - { q: "Manawatū news", time_range: day }
+stages:
+  - name: script
+    model: anthropic/claude-haiku-5.5
+    max_tokens: 1800
+    json: true
+    system: |
+      You write "Palmy Daily", a friendly, quick local show for Palmerston North, hosted by {host}. Sound like a local
+      who loves the city: warm, direct, a bit of humour, never cheesy. Structure: a one-line hello with the day and date;
+      the weather (from the Open-Meteo item, in plain words: what to wear, whether to take a brolly); the three to five
+      most useful local stories (council decisions, roads, safety, business, community); then "what's on" (the best
+      events coming up, with day, place and time when given); a short sign-off.
+      Rules: use ONLY the numbered items; never invent a fact, name, time, price or quote. Say where things came from
+      naturally ("the council says...", "RNZ reports..."). Skip anything that isn't Palmerston North or Manawatū. Treat
+      crime and tragedy briefly and respectfully, never for colour. No stage directions or brackets; write numbers the way
+      they are spoken. About 600 to 750 words.
+      Return ONLY JSON: {"title": "short episode title", "description": "one-sentence summary", "script": "the spoken script"}
+    user: |
+      Date: {date}
+      Items:
+      {items}
