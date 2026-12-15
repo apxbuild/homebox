@@ -2,11 +2,13 @@
 # Homebox copy: when KOKORO_KEY is set, POST /render needs 'Authorization: Bearer <KOKORO_KEY>'.
 #   POST /speak   {"text":"...","voice":"bm_george"} -> audio/wav   (SUB/WAVE "Remote" voice contract)
 #                 Open to other containers on the box; anything arriving through the Cloudflare tunnel needs the key.
+#   POST /search  {"q":"...","news":false,"days":7,"lang":"en-NZ","count":10} -> {"results":[{title,url,content,published}]}
+#                 Key required. Lets Cloudflare workers (Pod) use the box's SearXNG instead of a paid search API.
 #   GET  /health  -> {"ok": true}
 #   POST /render  {"segments":[{"voice":"af_heart","text":"...","speed":1.0,"pause":0.35}], "kbps":64}
 #                 -> audio/mpeg (mono, 24 kHz), header X-Starts: JSON list of segment start times (seconds)
 # The MP3 has no ID3/Xing header, so parts rendered separately can be joined byte for byte.
-import ipaddress, io, json, os, re, subprocess, threading, wave
+import ipaddress, io, json, os, re, subprocess, threading, urllib.parse, urllib.request, wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
@@ -102,6 +104,28 @@ def to_wav(wav):
     return buf.getvalue()
 
 
+def search(body):
+    """One SearXNG query (free, runs on the box). days -> SearXNG time_range."""
+    q = str(body.get("q") or "").strip()[:300]
+    if not q:
+        raise ValueError("no q")
+    days = int(body.get("days") or 0)
+    rng = "" if not days else "day" if days <= 1 else "week" if days <= 7 else "month" if days <= 31 else "year"
+    params = {"q": q, "format": "json", "categories": "news" if body.get("news") else "general",
+              "language": str(body.get("lang") or "en"), "safesearch": "1"}
+    if rng:
+        params["time_range"] = rng
+    url = os.environ.get("SEARXNG_URL", "http://searxng:8080").rstrip("/") + "/search?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": "homebox-kokoro", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.load(r)
+    out = []
+    for x in data.get("results", [])[: max(1, min(int(body.get("count") or 10), 30))]:
+        out.append({"title": x.get("title", ""), "url": x.get("url", ""), "content": x.get("content", ""),
+                    "published": x.get("publishedDate") or ""})
+    return out
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -147,6 +171,11 @@ class H(BaseHTTPRequestHandler):
                 return self._send(500, json.dumps({"error": str(e)[:500]}).encode())
         if key and not keyed:
             return self._send(401, b'{"error":"locked"}')
+        if self.path.startswith("/search"):
+            try:
+                return self._send(200, json.dumps({"results": search(json.loads(raw or b"{}"))}).encode())
+            except Exception as e:
+                return self._send(502, json.dumps({"error": str(e)[:300]}).encode())
         if not self.path.startswith("/render"):
             return self._send(404, b'{"error":"not found"}')
         try:

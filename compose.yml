@@ -72,6 +72,7 @@ services:
       KOKORO_KEY: ${KOKORO_KEY:?run install.sh first}
       PORT: "8080"
       DEFAULT_VOICE: bm_george
+      SEARXNG_URL: http://searxng:8080   # POST /search (keyed) proxies here, for Pod
     deploy:
       resources:
         limits: { memory: 2g }
