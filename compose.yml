@@ -86,9 +86,13 @@ services:
     environment:
       EULA: "TRUE"
       TYPE: PAPER
-      VERSION: ${MC_VERSION:-LATEST}
+      VERSION: ${MC_VERSION:-26.3}
       MEMORY: ${MC_MEMORY:-2G}
-      MOTD: "Opawa Place"
+      # match the Opawa Place world's own settings (creative, peaceful, 10 players)
+      MOTD: "Opawa Place, Palmerston North (2:1 scale)"
+      MODE: creative
+      DIFFICULTY: peaceful
+      MAX_PLAYERS: "10"
       TZ: Pacific/Auckland
       ENABLE_AUTOPAUSE: "TRUE"
       AUTOPAUSE_TIMEOUT_EST: "600"

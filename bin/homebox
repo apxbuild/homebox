@@ -43,7 +43,14 @@ case "${1:-help}" in
     "$DIR/scripts/backup-github.sh" ;;
   mc-import)
     SRC="${2:-}"
-    [ -d "$SRC" ] || { echo "Usage: homebox mc-import <folder copied from C:\\Users\\User\\OpawaServer>"; exit 1; }
+    if [ -f "$SRC" ] && [ "${SRC##*.}" = zip ]; then
+      command -v unzip >/dev/null || sudo apt-get install -y -qq unzip
+      TMP=$(mktemp -d); unzip -q "$SRC" -d "$TMP"
+      # use the folder that holds the world (the zip has one top folder, e.g. opawa-place-server/)
+      SRC=$(dirname "$(find "$TMP" -maxdepth 3 -name level.dat -path '*/world/*' | head -1)")/..
+      SRC=$(cd "$SRC" && pwd)
+    fi
+    [ -d "$SRC" ] && [ -f "$SRC/world/level.dat" ] || { echo "Usage: homebox mc-import <server folder or .zip> (it must contain world/level.dat)"; exit 1; }
     dc stop minecraft minecraft-backup
     STAMP=$(date +%Y%m%d-%H%M)
     [ -n "$(ls -A data/minecraft 2>/dev/null)" ] && sudo mv data/minecraft "data/minecraft-before-import-$STAMP"
@@ -99,7 +106,7 @@ homebox tunnel <token>      connect the Cloudflare Tunnel (so DIGS Desk can use 
 homebox voice-key           show the Kokoro secret to give DIGS Desk
 homebox github <token>      save a GitHub token and back up every repo now (then nightly at 2am)
 homebox backup              run the GitHub backup now
-homebox mc-import <folder>  bring an existing Minecraft server folder across
+homebox mc-import <folder|zip>  bring an existing Minecraft server (folder or .zip) across
 homebox mc <command>        run a Minecraft console command, e.g. homebox mc list
 homebox openclaw            install / reconfigure the OpenClaw agent
 homebox claude-install      install Claude Code (then sign in once, see what it prints)

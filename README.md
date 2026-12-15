@@ -34,21 +34,21 @@ The machine updates itself: Ubuntu security patches daily, and the containers ev
 
 ## Bring Opawa Place across
 
-From the Windows PC (PowerShell):
+The server zip (`opawa-place-server.zip`: Paper 26.3, the LiDAR-built Opawa Place world) goes straight in. From the Windows PC (PowerShell):
 
 ```
-cd C:\Users\User
-scp -r OpawaServer cam@homebox:~/
+cd C:\Users\CameronLock\Downloads
+scp opawa-place-server.zip cam@homebox:~/
 ```
 
 On the homebox:
 
 ```
 cd ~
-homebox mc-import ~/OpawaServer
+homebox mc-import ~/opawa-place-server.zip
 ```
 
-The old world is kept in `data/minecraft-before-import-*` in case anything looks off.
+A server folder works too (for example `C:\Users\User\OpawaServer` copied over with `scp -r`). Whatever was there before is kept in `data/minecraft-before-import-*`. Connect from Minecraft Java 26.3 to `homebox:25565`, then make yourself admin with `homebox mc op YourMinecraftName`.
 
 ## DIGS Desk voice
 
