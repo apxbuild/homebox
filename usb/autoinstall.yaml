@@ -1,17 +1,24 @@
 # Homebox hands-free install for Ubuntu Server 24.04 LTS.
-# Put this file in the TOP folder of the Ubuntu USB stick (made with Rufus in "ISO image" mode).
-# Boot the PC from the stick: the installer asks you to confirm, then only asks your name and password.
+# Make the stick with usb/prepare-usb.ps1 (after Rufus), or by hand:
+#   - this file in the TOP folder of the Ubuntu USB stick (Rufus, "ISO image" mode)
+#   - a "homebox" folder beside it: password.txt (your password, one line), secrets.env (from secrets.env.example),
+#     and optionally opawa-place-server.zip, authorized_keys, music/, audiobooks/, podcasts/
+# Boot the PC from the stick and answer "yes" ONCE to "Continue with autoinstall?". Nothing else is asked.
+# That one "yes" is on purpose: it stops the stick from wiping a PC it was left plugged into.
 # WARNING: it wipes the biggest disk in the PC.
-# After it reboots, the homebox kit installs itself (10-30 min). Watch it with:
+# After it reboots, the homebox kit installs and sets itself up from the stick's files (10-30 min). Watch it with:
 #   sudo tail -f /var/log/homebox-firstboot.log
 autoinstall:
   version: 1
-  interactive-sections:
-    - identity          # you type your name, server name (homebox), username (cam) and password
   locale: en_NZ.UTF-8
   keyboard:
     layout: us
   timezone: Pacific/Auckland
+  identity:
+    realname: Cam
+    hostname: homebox
+    username: cam
+    password: "@PASSWORD_HASH@"   # filled in by early-commands from homebox/password.txt (default "homebox", must be changed at first login)
   ssh:
     install-server: true
     allow-pw: true
@@ -21,7 +28,19 @@ autoinstall:
   packages:
     - git
     - curl
+  early-commands:
+    - |
+      P=/cdrom/homebox/password.txt
+      if [ -s "$P" ]; then PW=$(head -n1 "$P" | tr -d '\r\n'); else PW=homebox; touch /run/homebox-default-pw; fi
+      H=$(printf '%s\n' "$PW" | openssl passwd -6 -stdin 2>/dev/null) || H=""
+      [ -n "$H" ] || H=$(printf '%s' "$PW" | python3 -c 'import crypt,sys; print(crypt.crypt(sys.stdin.read(), crypt.mksalt(crypt.METHOD_SHA512)))')
+      sed -i "s|@PASSWORD_HASH@|$H|" /autoinstall.yaml
   late-commands:
+    # copy the stick's homebox folder onto the disk (minus the password), so the stick can come out after the install
+    - mkdir -p /target/var/lib/homebox-seed && chmod 700 /target/var/lib/homebox-seed
+    - if [ -d /cdrom/homebox ]; then cp -r /cdrom/homebox/. /target/var/lib/homebox-seed/; fi
+    - rm -f /target/var/lib/homebox-seed/password.txt
+    - if [ -f /run/homebox-default-pw ]; then touch /target/var/lib/homebox-seed/.default-password; fi
     - |
       cat > /target/etc/systemd/system/homebox-firstboot.service <<'UNIT'
       [Unit]

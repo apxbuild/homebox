@@ -198,6 +198,55 @@ EOF2
     setenv LLM_API_KEY "$2"; [ -n "${3:-}" ] && setenv LLM_BASE_URL "$3"
     dc up -d factory; echo "Podcast factory will write with that key." ;;
   ip) hostname -I | awk '{print $1}' ;;
+  seed)
+    # Sets the box up from the USB stick's homebox folder (copied to /var/lib/homebox-seed by the installer).
+    #   seed env     before the containers start: settings from secrets.env into .env, music/audiobooks/podcasts
+    #   seed finish  after: SSH keys, Tailscale, Spotify name, Opawa Place, Minecraft admin, AI players; then deletes the seed
+    S=${HOMEBOX_SEED:-/var/lib/homebox-seed}
+    sudo test -d "$S" || { echo "No USB seed to use (nothing in $S)."; exit 0; }
+    seedval() { sudo cat "$S/secrets.env" 2>/dev/null | tr -d '\r' | grep "^$1=" | tail -1 | cut -d= -f2- | sed 's/^"\(.*\)"$/\1/' || true; }
+    # replace one .env line without sed, so keys with / & | in them are safe
+    putenv() { K="$1" V="$2" awk 'BEGIN{FS="="} $1==ENVIRON["K"]{print ENVIRON["K"]"="ENVIRON["V"]; next} {print}' .env > .env.new && cat .env.new > .env && rm -f .env.new; }
+    case "${2:-env}" in
+      env)
+        n=0
+        while IFS= read -r k; do
+          v=$(seedval "$k")
+          [ -n "$v" ] && grep -q "^$k=" .env || continue   # only settings the kit knows, and only filled-in ones
+          putenv "$k" "$v"; n=$((n+1))
+        done < <(sudo cat "$S/secrets.env" 2>/dev/null | tr -d '\r' | grep -E '^[A-Z0-9_]+=' | cut -d= -f1 | sort -u)
+        echo "Seed: $n settings from the USB stick."
+        for d in music audiobooks podcasts; do
+          sudo test -d "$S/$d" || continue
+          mkdir -p "media/$d"; sudo cp -r --update=none "$S/$d"/. "media/$d/"; echo "Seed: copied $d."
+        done
+        ;;
+      finish)
+        U=$(stat -c %U "$DIR"); H=$(getent passwd "$U" | cut -d: -f6)
+        if sudo test -s "$S/authorized_keys"; then
+          sudo install -d -m 700 -o "$U" -g "$U" "$H/.ssh"
+          sudo cat "$S/authorized_keys" | tr -d '\r' | sudo tee -a "$H/.ssh/authorized_keys" >/dev/null
+          sudo chown "$U:$U" "$H/.ssh/authorized_keys"; sudo chmod 600 "$H/.ssh/authorized_keys"; echo "Seed: SSH keys added."
+        fi
+        v=$(seedval TAILSCALE_AUTHKEY)
+        if [ -n "$v" ] && command -v tailscale >/dev/null; then
+          sudo tailscale up --authkey "$v" --ssh --hostname homebox && echo "Seed: joined Tailscale as homebox." || echo "Seed: Tailscale didn't join (expired key?): sudo tailscale up --ssh"
+        fi
+        v=$(seedval SPOTIFY_NAME); [ -n "$v" ] && dpkg -s raspotify >/dev/null 2>&1 && bash "$DIR/bin/homebox" spotify name "$v" || true
+        w=$(sudo find "$S" -maxdepth 1 -iname '*.zip' | head -1)
+        [ -z "$w" ] && w=$(sudo find "$S" -maxdepth 3 -name level.dat -path '*/world/*' | head -1) && [ -n "$w" ] && w=$(dirname "$(dirname "$w")")
+        if [ -n "$w" ]; then bash "$DIR/bin/homebox" mc-import "$w" || echo "Seed: Opawa Place import failed; try: homebox mc-import <zip>"; fi
+        v=$(seedval MINECRAFT_NAME)
+        if [ -n "$v" ]; then
+          for _ in $(seq 60); do $DOCKER exec minecraft rcon-cli op "$v" >/dev/null 2>&1 && { echo "Seed: $v is admin on Opawa Place."; break; }; sleep 10; done
+        fi
+        [ -n "$(getenv OPENROUTER_API_KEY)" ] && { bash "$DIR/bin/homebox" ai-players || echo "Seed: AI players didn't start; try: homebox ai-players"; }
+        sudo test -f "$S/.default-password" && sudo chage -d 0 "$U" && echo "Seed: password is the default 'homebox'; you'll be asked to change it at first sign-in."
+        sudo test -f "$S/secrets.env" && sudo shred -u "$S/secrets.env"
+        sudo rm -rf "$S"; echo "Seed: done, USB files removed from the box."
+        ;;
+    esac
+    ;;
   spotify)
     # Spotify Connect speaker (Raspotify = librespot as a host service: it needs the sound card and mDNS, so not Docker)
     CONF=/etc/raspotify/conf
@@ -280,6 +329,7 @@ homebox llm <key> [base-url]              the writing model key for the podcast 
 homebox spotify on|off|status            the box as a Spotify Connect speaker (Premium); spotify logs to watch it
 homebox spotify name "<name>"             what it's called in Spotify's device list (default Homebox)
 homebox spotify outputs | output <hw:X,Y> list the sound outputs / choose one (output default to reset)
+homebox seed env|finish     set the box up from the USB stick's homebox folder (the installer runs this for you)
 homebox ip                  this box's address on your network
 EOF
     ;;
