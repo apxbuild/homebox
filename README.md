@@ -33,11 +33,28 @@ The machine updates itself: Ubuntu security patches daily, and the containers ev
 
 ## Install
 
-**Hands-free (recommended).**
+**Hands-free (recommended).** Nothing to type after the first "yes".
 1. Write **Ubuntu Server 24.04 LTS** to a USB stick with Rufus. If Rufus asks, choose **ISO image mode** (not DD).
-2. Copy [`usb/autoinstall.yaml`](usb/autoinstall.yaml) into the top folder of the stick.
-3. Plug ethernet into the old PC, boot it from the stick (F12/F11/Esc at power-on), and confirm the autoinstall. It asks only your name, server name (`homebox`), username (`cam`) and password. **It wipes the PC's biggest disk.**
-4. It reboots and installs the whole kit by itself (10 to 30 minutes). Log in and follow the next steps it shows, or watch progress with `sudo tail -f /var/log/homebox-firstboot.log`.
+2. Run [`usb/prepare-usb.ps1`](usb/prepare-usb.ps1) on Windows with the stick's drive letter:
+   ```
+   cd $env:USERPROFILE\Downloads
+   irm https://raw.githubusercontent.com/apxbuild/homebox/main/usb/prepare-usb.ps1 -OutFile prepare-usb.ps1
+   powershell -ExecutionPolicy Bypass -File .\prepare-usb.ps1 -Drive E
+   ```
+   It adds `autoinstall.yaml` and a `homebox` folder: your password (asked once), your SSH key, Opawa Place
+   (`Downloads\opawa-place-server.zip`), optional music (`-Music D:\Music`) and `secrets.env`, which opens in Notepad
+   for the keys you have (Tailscale auth key, Cloudflare tunnel, R2, AIMLAPI, GitHub, OpenRouter, Spotify name, your Minecraft name).
+   Blank ones are fine. By hand instead: copy the files from [`usb/`](usb/) and see [`secrets.env.example`](usb/homebox/secrets.env.example).
+3. Plug ethernet into the old PC, boot it from the stick (F12/F11/Esc at power-on) and answer **yes** to
+   "Continue with autoinstall?". That is the only question, and it is there on purpose: it stops the stick wiping a PC
+   it was left plugged into. **It wipes the PC's biggest disk.**
+4. It installs Ubuntu, reboots, then installs the whole kit and sets itself up from the stick's files: joins Tailscale,
+   connects the tunnel, imports Opawa Place and makes you admin, copies the music, names the Spotify speaker, starts the
+   AI players, and switches on the backups. 20-45 minutes. Watch with `sudo tail -f /var/log/homebox-firstboot.log`.
+   The settings are copied onto the box and deleted once used, so the stick can come out after the reboot.
+   **Then reformat the stick**: it holds your password and keys in plain text.
+
+No password file on the stick? The password is `homebox`, and it must be changed at the first sign-in.
 
 **By hand.** Install Ubuntu Server with the defaults (username `cam`, OpenSSH ticked), then:
 

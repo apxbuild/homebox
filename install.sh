@@ -55,6 +55,8 @@ if [ ! -f .env ]; then
   sed -i "s|^MC_MEMORY=.*|MC_MEMORY=$MC|" .env
 fi
 bash bin/homebox sync-env
+# settings and media from the USB stick's homebox folder, if the box was installed from one
+bash bin/homebox seed env || echo "Couldn't read the USB settings; carrying on."
 chmod 600 .env
 # when run by the first-boot service (as root), hand everything to the user
 sudo chown -R "$ME":"$ME" "$DIR"
@@ -124,6 +126,9 @@ bash bin/homebox radio || echo "Radio didn't start yet; run 'homebox radio' late
 # first boot runs as root: hand the radio's own files (not the containers' state) back to the user
 [ -d /opt/stacks/subwave ] && sudo find /opt/stacks/subwave -path /opt/stacks/subwave/state -prune -o -exec chown "$ME":"$ME" {} + \
   && sudo chown -R "$ME":"$ME" /opt/stacks/subwave/state/skills 2>/dev/null || true
+
+say "Finishing the setup from the USB stick (keys, Tailscale, Opawa Place)"
+bash bin/homebox seed finish || echo "Some USB setup steps didn't finish; see above."
 
 say "Done."
 echo "$NEXT"
