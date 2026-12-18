@@ -198,6 +198,60 @@ EOF2
     setenv LLM_API_KEY "$2"; [ -n "${3:-}" ] && setenv LLM_BASE_URL "$3"
     dc up -d factory; echo "Podcast factory will write with that key." ;;
   ip) hostname -I | awk '{print $1}' ;;
+  spotify)
+    # Spotify Connect speaker (Raspotify = librespot as a host service: it needs the sound card and mDNS, so not Docker)
+    CONF=/etc/raspotify/conf
+    setconf() { # setconf KEY VALUE: uncomment/replace the line, or add it
+      if sudo grep -q "^#\?$1=" "$CONF"; then sudo sed -i "s|^#\?$1=.*|$1=$2|" "$CONF"; else echo "$1=$2" | sudo tee -a "$CONF" >/dev/null; fi
+    }
+    case "${2:-status}" in
+      on)
+        if ! dpkg -s raspotify >/dev/null 2>&1; then
+          echo "Installing Raspotify (Spotify Connect)..."
+          sudo apt-get install -y -qq curl alsa-utils >/dev/null
+          sudo curl -sSfL https://dtcooper.github.io/raspotify/key.asc -o /usr/share/keyrings/raspotify_key.asc
+          sudo chmod 644 /usr/share/keyrings/raspotify_key.asc
+          echo 'deb [signed-by=/usr/share/keyrings/raspotify_key.asc] https://dtcooper.github.io/raspotify raspotify main' \
+            | sudo tee /etc/apt/sources.list.d/raspotify.list >/dev/null
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq raspotify
+          # keep it patched with the daily Ubuntu updates
+          echo 'Unattended-Upgrade::Origins-Pattern { "site=dtcooper.github.io"; };' \
+            | sudo tee /etc/apt/apt.conf.d/52homebox-raspotify >/dev/null
+          # name and quality only on first install, so 'homebox spotify name' sticks
+          setconf LIBRESPOT_NAME '"Homebox"'
+          setconf LIBRESPOT_BITRATE 320
+        fi
+        setconf LIBRESPOT_ZEROCONF_BACKEND avahi   # Homebox already runs avahi-daemon
+        sudo systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
+        sudo systemctl enable raspotify >/dev/null
+        sudo systemctl restart raspotify
+        if aplay -l 2>/dev/null | grep -q '^card'; then
+          echo "Spotify Connect is on. In Spotify (Premium), tap the devices icon and pick \"$(sudo grep '^LIBRESPOT_NAME=' "$CONF" | cut -d= -f2- | tr -d '"')\"."
+          echo "Works on the home network (not over Tailscale). Wrong speaker? homebox spotify outputs"
+        else
+          echo "Spotify Connect is installed, but this PC has no sound output yet."
+          echo "Plug in speakers (headphone jack), a USB sound dongle or an HDMI screen with speakers, then: homebox spotify on"
+        fi
+        ;;
+      off) sudo systemctl disable --now raspotify && echo "Spotify Connect off (homebox spotify on to bring it back)." ;;
+      name)
+        [ -n "${3:-}" ] || { echo "Usage: homebox spotify name \"Lounge\""; exit 1; }
+        setconf LIBRESPOT_NAME "\"${*:3}\""; sudo systemctl restart raspotify; echo "Now called \"${*:3}\" in Spotify." ;;
+      outputs)
+        aplay -l 2>/dev/null | grep '^card' || echo "No sound outputs found. Plug in speakers, a USB sound dongle or an HDMI screen."
+        echo; echo "Pick one with: homebox spotify output hw:CARD,DEVICE   (e.g. hw:1,0)   or: homebox spotify output default" ;;
+      output)
+        [ -n "${3:-}" ] || { echo "Usage: homebox spotify output hw:1,0   (see homebox spotify outputs)"; exit 1; }
+        if [ "$3" = default ]; then sudo sed -i 's|^LIBRESPOT_DEVICE=.*|#LIBRESPOT_DEVICE=|' "$CONF"; else setconf LIBRESPOT_DEVICE "plug${3#plug}"; fi
+        sudo systemctl restart raspotify; echo "Spotify now plays through $3." ;;
+      logs) journalctl -u raspotify -f -n 50 ;;
+      *)
+        if ! dpkg -s raspotify >/dev/null 2>&1; then echo "Spotify Connect isn't installed: homebox spotify on"; exit 0; fi
+        echo "Spotify Connect: $(systemctl is-active raspotify) as \"$(sudo grep '^LIBRESPOT_NAME=' "$CONF" | cut -d= -f2- | tr -d '"')\""
+        ;;
+    esac
+    ;;
   help|*)
     cat <<EOF
 homebox status              what's running, disk and RAM
@@ -223,6 +277,9 @@ homebox ai-players <openrouter-key>       Kowhai, Tui and Weka join Opawa Place 
 homebox radio                             install/refresh the SUB/WAVE AI radio station (http://homebox:7700)
 homebox podcast list|run <show>|test <show>  the podcast factory (recipes in factory/recipes)
 homebox llm <key> [base-url]              the writing model key for the podcast factory
+homebox spotify on|off|status            the box as a Spotify Connect speaker (Premium); spotify logs to watch it
+homebox spotify name "<name>"             what it's called in Spotify's device list (default Homebox)
+homebox spotify outputs | output <hw:X,Y> list the sound outputs / choose one (output default to reset)
 homebox ip                  this box's address on your network
 EOF
     ;;

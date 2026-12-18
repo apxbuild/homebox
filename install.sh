@@ -95,6 +95,9 @@ if ! command -v tailscale >/dev/null; then
   curl -fsSL https://tailscale.com/install.sh | sudo sh
 fi
 
+say "Spotify Connect: the box shows up as a speaker called Homebox (Spotify Premium)"
+bash bin/homebox spotify on || echo "Spotify Connect didn't install yet; run 'homebox spotify on' later."
+
 say "Building and starting everything (first time takes 10-30 minutes)"
 sudo docker compose --env-file .env build --pull kokoro
 sudo docker compose --env-file .env up -d --remove-orphans
