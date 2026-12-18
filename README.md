@@ -21,6 +21,7 @@ Cam's wardrobe server (Apxbuild): an old PC running Ubuntu Server, Docker and op
 | AI players in Opawa Place (Kowhai, Tui, Weka); `homebox ai-players` | `http://homebox:8081` | [mindcraft-bots/mindcraft](https://github.com/mindcraft-bots/mindcraft), [ViaBackwards](https://github.com/ViaVersion/ViaBackwards) |
 | Nightly encrypted offsite backup to Cloudflare R2 (`homebox-backup` bucket); `homebox offsite` | R2 | [restic/restic](https://github.com/restic/restic) |
 | AI radio station: AI hosts, a 24/7 show grid, requests, live mic takeover, hourly station ID | `http://homebox:7700` | [perminder-klair/subwave](https://github.com/perminder-klair/subwave) |
+| Spotify Connect speaker: pick "Homebox" in Spotify's device list and it plays through the box's speakers (Premium); `homebox spotify` | home network | [dtcooper/raspotify](https://github.com/dtcooper/raspotify) ([librespot](https://github.com/librespot-org/librespot)) |
 | Music library with phone apps (the station plays from it) | `http://homebox:4533` | [navidrome/navidrome](https://github.com/navidrome/navidrome) |
 | Liner notes: a sourced fact card per track (MusicBrainz, Wikipedia, your notes) so the DJ never makes things up | `http://homebox:8790` | this repo, `liner-notes/` |
 | Podcast factory: recipes -> research -> script -> Kokoro voice -> cover -> RSS (BYPASS recipe included) | `http://homebox:8791` | this repo, `factory/` |
@@ -95,6 +96,21 @@ Give DIGS Desk that key as the `KOKORO_KEY` secret, and the tunnel's public URL 
 - **Pod:** `patches/pod/` points Pod's voice and search at the box (free), with Cloudflare/Brave as backups. See its README.
 - **Podcasts:** `homebox llm <key>` once, then `homebox podcast list`, `homebox podcast test bypass` (script only) and `homebox podcast run bypass`. Feeds: `http://homebox:8791/<show>/feed.xml`. `palmy-daily` is a hyper-local Palmerston North show (weather from Open-Meteo, council/RNZ/Manawatū Guardian pages, Eventfinda what's on, SearXNG news). New show: copy `factory/recipes/palmy-daily.yaml`. Source types: `feeds` (RSS), `pages` (any listing page; only new links, with each article's own description), `search` (SearXNG), `weather` (lat/lon).
 - **BYPASS** runs here side by side with the live Cloudflare version (6am daily, its own feed) so you can compare before switching. Research and voice are free here; only the writing model is paid.
+
+## Spotify Connect
+
+The box is a Spotify speaker called **Homebox**: in Spotify on your phone or PC, tap the devices icon and pick it. It needs Spotify Premium, speakers plugged into the box (headphone jack, a USB sound dongle or an HDMI screen with speakers), and your phone on the home network (it doesn't show up over Tailscale).
+
+```
+cd ~
+homebox spotify            # on or off, and its name
+homebox spotify outputs    # the sound outputs it can see
+homebox spotify output hw:1,0
+homebox spotify name "Lounge"
+homebox spotify off
+```
+
+It runs straight on Ubuntu, not in Docker, because it needs the sound card and home-network discovery (avahi). It updates itself with the daily Ubuntu updates. Raspotify is unofficial (librespot): fine for home, not for Snails or ITS.
 
 ## If the box dies
 

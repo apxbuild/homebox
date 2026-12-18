@@ -40,7 +40,12 @@ draw() {
           printf '  %-14.14s next %-12s last %s\n' "$show" "$next" "$last"
         done
   fi
-  local b
+  local b sp
+  if [ -f /etc/raspotify/conf ]; then
+    sp=$(grep '^LIBRESPOT_NAME=' /etc/raspotify/conf 2>/dev/null | cut -d= -f2- | tr -d '"')
+    if systemctl is-active --quiet raspotify; then printf '  %sSpotify%s %s%s%s speaker "%s"\n' "$B" "$N" "$G" "$UP" "$N" "${sp:-Homebox}"
+    else printf '  %sSpotify%s %s%s%s off (homebox spotify on)\n' "$B" "$N" "$R" "$DN" "$N"; fi
+  fi
   b=$(systemctl show homebox-offsite.service -p Result -p ExecMainExitTimestamp --value 2>/dev/null | tr '\n' ' ')
   [ -n "${b// /}" ] && printf '  %sBackups%s offsite %s\n' "$B" "$N" "$(echo "$b" | awk '{r=$1; $1=""; print (r=="success"?"ok":r) " " $0}' | sed 's/ NZDT//;s/ NZST//')"
 }
